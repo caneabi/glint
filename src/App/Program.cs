@@ -57,7 +57,8 @@ namespace Glint
                 bool open = afterSetup || Array.IndexOf(args, "--settings") >= 0;
                 if (!relaunch) Application.Run(new Tray(Array.FindAll(args, a => !a.StartsWith("--")), open));
             }
-            if (relaunch || Tray.RelaunchRequested) System.Diagnostics.Process.Start(Installer.InstalledExe, "--settings");
+            if (Updater.RestartPending) Updater.Restart();
+            else if (relaunch || Tray.RelaunchRequested) System.Diagnostics.Process.Start(Installer.InstalledExe, "--settings");
         }
     }
 }

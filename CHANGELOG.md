@@ -2,6 +2,10 @@
 
 ## Nightly · Unreleased
 
+### Update from Glint
+
+Click an update notification to download the latest build from your selected channel. Glint checks the download and asks before restarting, so you can save your work first. Installed copies keep the previous version as a backup. Portable copies still open the GitHub release page.
+
 ### Choose your language
 
 Glint now ships in English. To use German or Russian, open **Settings → General → Language** and click the download icon next to **Deutsch** or **Русский**. A spinner shows progress and a checkmark confirms the switch. Once downloaded, the translation works offline.

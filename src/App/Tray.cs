@@ -81,13 +81,10 @@ namespace Glint
             signalTimer.Tick += delegate { if (quitSignal.WaitOne(0)) Quit(); else if (showSignal.WaitOne(0)) OpenSettings(); };
             signalTimer.Start();
             if (openSettings || !Settings.Current.StartInTray) Later(100, OpenSettings);
-            if (Settings.Current.AutoUpdate)
-            {
-                Later(15000, () => Updater.Check(false));
-                var daily = new System.Windows.Forms.Timer { Interval = 24 * 60 * 60 * 1000 };
-                daily.Tick += delegate { if (Settings.Current.AutoUpdate) Updater.Check(false); };
-                daily.Start();
-            }
+            Later(15000, () => { if (Settings.Current.AutoUpdate) Updater.Check(false); });
+            var daily = new System.Windows.Forms.Timer { Interval = 24 * 60 * 60 * 1000 };
+            daily.Tick += delegate { if (Settings.Current.AutoUpdate) Updater.Check(false); };
+            daily.Start();
         }
 
         void ThemeChanged(object s, Microsoft.Win32.UserPreferenceChangedEventArgs e)

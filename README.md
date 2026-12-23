@@ -62,7 +62,7 @@ For the changes described here, use the [nightly build](https://github.com/canea
 2. Run it from any folder or choose to install it on first launch. The executable is unsigned, so Windows SmartScreen may show a warning.
 3. Open **Settings → General** to choose your language and update channel.
 
-The [nightly build](https://github.com/caneabi/glint/releases/tag/nightly) includes work in progress and may be unstable. Glint opens the download page when you choose to update. Run the new executable to replace an installed copy.
+The [nightly build](https://github.com/caneabi/glint/releases/tag/nightly) includes work in progress and may be unstable. Automatic checks only notify you. Click the update notice to download the new version. Installed copies verify the download against GitHub’s SHA-256 digest and ask before restarting. If you run Glint outside its installation folder, the notice opens the release page for a manual download.
 
 ## Languages
 

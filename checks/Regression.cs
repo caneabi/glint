@@ -116,8 +116,35 @@ namespace Glint
             catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
         }
 
+        static void Updates()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            string target = Path.Combine(dir, "Glint.exe");
+            try
+            {
+                File.WriteAllText(target, "original");
+                var invalid = new Updater.Info { Digest = "sha256:" + new string('0', 64) };
+                try { Updater.Replace(target, new byte[] { 1 }, invalid); throw new Exception("Invalid update accepted"); }
+                catch (InvalidDataException) { }
+                Check(File.ReadAllText(target) == "original" && Directory.GetFiles(dir).Length == 1, "Reject damaged update without replacing Glint");
+                if (Environment.GetEnvironmentVariable("GLINT_CHECK_UPDATES") != "1") return;
+                foreach (string channel in new[] { "stable", "nightly" })
+                {
+                    var info = Updater.Fetch(channel);
+                    var bytes = Updater.Download(info);
+                    var old = File.ReadAllBytes(target);
+                    Updater.Replace(target, bytes, info);
+                    Updater.Verify(File.ReadAllBytes(target), info.Digest);
+                    Check(System.Linq.Enumerable.SequenceEqual(old, File.ReadAllBytes(target + ".previous")), "Verified update and backup " + info.Label);
+                }
+            }
+            finally { Directory.Delete(dir, true); }
+        }
+
         static void Run()
         {
+            Updates();
             var originals = File.ReadAllLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", "lucide.paths"));
             Check(originals.Length == IconData.Paths.Count, "All vector icons present");
             foreach (var line in originals)
