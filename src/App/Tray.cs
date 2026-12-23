@@ -315,7 +315,8 @@ namespace Glint
             Toast.Show(L.T("Scrolling startet – Esc beendet"), 900);
             await Task.Delay(1100);
             var result = await ScrollCapture.Run(r, Settings.Current.MaxScroll);
-            if (result != null) Deliver(result, false);
+            if (result.Image != null) Deliver(result.Image, false);
+            if (result.Incomplete) Toast.Show(L.T("Capture incomplete: could not align images."), 4500);
         }
 
         void Deliver(Bitmap b, bool area)
