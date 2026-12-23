@@ -66,7 +66,7 @@ namespace Glint
             int value = System.Threading.Interlocked.Increment(ref c.FileCounter) - 1;
             // Runs off the UI thread during uploads, a failed save must not stop the upload.
             try { c.Save(); }
-            catch (Exception ex) { Log.Error("Zähler speichern", ex); }
+            catch (Exception ex) { Log.Error("Save counter", ex); }
             return value;
         }
 

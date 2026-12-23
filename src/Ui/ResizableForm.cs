@@ -4,7 +4,6 @@ using System.Windows.Forms;
 
 namespace Glint
 {
-    // In-window notification.
     class Banner : UiControl
     {
         static readonly Font Face = new Font("Segoe UI", 12.5f, GraphicsUnit.Pixel);
@@ -65,7 +64,6 @@ namespace Glint
         }
     }
 
-    // Borderless window that can be resized from its edges.
     class ResizableForm : Form
     {
         // Fits inside the settings window, whatever the modal contains.
@@ -96,7 +94,9 @@ namespace Glint
 
         Banner banner;
         Timer bannerTimer;
+#if SELFTEST
         public Banner ActiveBanner { get { return banner; } }
+#endif
 
         public void ShowBanner(string text, int ms, bool error, Action click)
         {
@@ -110,7 +110,7 @@ namespace Glint
             bannerTimer.Start();
         }
 
-        void HideBanner()
+        internal void HideBanner()
         {
             if (bannerTimer != null) { bannerTimer.Dispose(); bannerTimer = null; }
             if (banner != null) { var b = banner; banner = null; Controls.Remove(b); b.Dispose(); }

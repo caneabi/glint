@@ -10,6 +10,7 @@ namespace Glint
     {
         public const int CardX = Ui.Pad, CardY = 72, RowH = Ui.RowH, LabelW = 170;
         class Row { public string Label; public Control[] Right; public Control Stretch, Block; public float LabelWidth; public int H = RowH, Gap; }
+        internal SettingsViewport Viewport { get; set; }
         readonly string title, subtitle;
         readonly List<Row> rows = new List<Row>();
 
@@ -19,10 +20,8 @@ namespace Glint
             SetStyle(ControlStyles.ResizeRedraw, true);
         }
 
-        public int RowCount { get { return rows.Count; } }
         public int ContentHeight { get { return Ui.S(CardY + rows.Sum(r => r.H + r.Gap) + 16); } }
 
-        // The next row starts a new card.
         public void BeginGroup() { nextGap = GroupGap; }
         const int GroupGap = 14;
         int nextGap;
@@ -38,7 +37,6 @@ namespace Glint
 
         public void AddRow(string label, params Control[] right) { Add(label, null, right); }
 
-        // A label with a full-width control below it.
         public void AddBlock(string label, Control block, int height)
         {
             Take(new Row { Label = label, Right = new Control[0], Block = block, H = height });

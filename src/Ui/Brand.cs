@@ -154,6 +154,7 @@ namespace Glint
             }
         }
 
+#if SELFTEST
         public static void WriteIco(string path, int[] sizes)
         {
             var images = new List<byte[]>();
@@ -179,5 +180,6 @@ namespace Glint
                 foreach (var img in images) o.Write(img);
             }
         }
+#endif
     }
 }

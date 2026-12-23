@@ -76,7 +76,7 @@ namespace Glint
                 if (!File.Exists(FilePath)) File.AppendAllText(FilePath, "");
                 Process.Start(new ProcessStartInfo("notepad.exe", "\"" + FilePath + "\"") { UseShellExecute = false });
             }
-            catch (Exception ex) { Error("Log öffnen", ex); }
+            catch (Exception ex) { Error("Open log", ex); }
         }
     }
 }

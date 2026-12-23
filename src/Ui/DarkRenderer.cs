@@ -86,7 +86,6 @@ namespace Glint
             return it;
         }
 
-        // Dark context menu that cleans itself up once closed.
         public static void Popup(Point screen, params ToolStripItem[] items)
         {
             var m = new ContextMenuStrip();

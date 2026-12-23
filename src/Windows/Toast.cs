@@ -71,13 +71,17 @@ namespace Glint
         }
         static void Present(string text, int ms, bool error, Action click = null)
         {
-            // Settings and its dialogs show notifications inside the window.
             var host = Form.ActiveForm as ResizableForm;
             if (host != null) { host.ShowBanner(text, ms, error, click); return; }
             if (current != null && !current.IsDisposed) current.Close();
             current = new Toast(text, ms, error);
             if (click != null) { current.onClick = click; current.Cursor = Cursors.Hand; }
             ((Form)current).Show();
+        }
+        public static void Dismiss()
+        {
+            (Form.ActiveForm as ResizableForm)?.HideBanner();
+            if (current != null && !current.IsDisposed) current.Close();
         }
         public static void Show(string text, int ms = 1600) { Present(text, ms, false); }
         public static void Action(string text, int ms, Action click) { Present(text, ms, false, click); }

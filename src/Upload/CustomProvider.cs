@@ -116,7 +116,7 @@ namespace Glint
 
         public string Upload(Destination d, byte[] data, string name, string mime)
         {
-            if (string.IsNullOrWhiteSpace(d.Url)) throw new InvalidOperationException("URL fehlt");
+            if (string.IsNullOrWhiteSpace(d.Url)) throw new InvalidOperationException("Missing URL");
             string url = Input(d.Url.Trim(), data, name, mime);
             var query = ParseList(d.UrlParams).Select(p => Uri.EscapeDataString(p.Key) + "=" + Uri.EscapeDataString(Input(p.Value, data, name, mime))).ToList();
             if (query.Count > 0) url += (url.Contains("?") ? "&" : "?") + string.Join("&", query);
@@ -167,7 +167,7 @@ namespace Glint
             if (string.IsNullOrWhiteSpace(template) && !string.IsNullOrWhiteSpace(d.JsonPath)) template = "{json:" + d.JsonPath.Trim() + "}";
             if (string.IsNullOrWhiteSpace(template)) return (HttpSend.JsonPath(res.Body, "url") ?? res.Body).Trim();
             string link = FromResponse(template, res.Body, res.Headers, url);
-            if (link == "") throw new InvalidOperationException("URL-Vorlage ergab keinen Wert");
+            if (link == "") throw new InvalidOperationException("The URL template returned an empty value");
             return link;
         }
     }

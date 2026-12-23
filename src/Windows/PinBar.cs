@@ -12,8 +12,8 @@ namespace Glint
     class PinBar : Glass
     {
         readonly PinWindow pin;
-        readonly string[] Tips = { L.T("In andere App ziehen"), L.T("Im Editor öffnen"), L.T("Kopieren"), L.T("Auf 100 % zurücksetzen"), L.T("Schließen") };
-        readonly string[] KeysText = { null, "E", L.T("Strg+C"), "0", "Esc" };
+        readonly string[] Tips = { L.T("Drag to another app"), L.T("Open in editor"), L.T("Copy"), L.T("Reset to 100 %"), L.T("Close") };
+        readonly string[] KeysText = { null, "E", L.T("Ctrl+C"), "0", "Esc" };
         static readonly Color IconColor = Color.FromArgb(230, 230, 232), Grip = Color.FromArgb(125, 128, 134);
         const int W = 264, H = 55;
         readonly Rectangle panel = new Rectangle(S, S, W, H);
@@ -35,7 +35,7 @@ namespace Glint
 
         public override void PaintTo(Graphics g)
         {
-            DrawPanel(g, panel, Ui.CardRadius);
+            DrawPanel(g, panel, WindowDiameter);
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             for (int i = 0; i < rects.Length; i++)
                 if (i == hover)

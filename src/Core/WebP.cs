@@ -33,7 +33,7 @@ namespace Glint
         public static byte[] Encode(Bitmap b)
         {
             int w = b.Width, h = b.Height;
-            if (w > 16384 || h > 16384) throw new InvalidOperationException("WebP erlaubt höchstens 16384 px pro Seite");
+            if (w > 16384 || h > 16384) throw new InvalidOperationException("WebP allows up to 16384 pixels per side");
             var px = new int[w * h];
             var d = b.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
             for (int y = 0; y < h; y++) Marshal.Copy(d.Scan0 + y * d.Stride, px, y * w, w);

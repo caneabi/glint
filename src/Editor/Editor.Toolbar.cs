@@ -9,7 +9,6 @@ using System.Windows.Forms;
 
 namespace Glint
 {
-    // Top bar: buttons, layout, painting and the result effects.
     public partial class Editor
     {
         void SetWinHover(int v) { if (winHover != v) { winHover = v; Invalidate(new Rectangle(minR.X, 0, 138, BarH)); } }
@@ -37,15 +36,15 @@ namespace Glint
         void BuildButtons()
         {
             Action<string, string, Tool?> add = (id, tip, t) => buttons.Add(new Btn { Id = id, Tip = tip, Tool = t });
-            add("copy", L.T("Kopieren  Strg+C"), null); add("save", L.T("Speichern  Strg+S"), null); add("pin", L.T("Anpinnen  Strg+P"), null); add("upload", L.T("Hochladen  Strg+U"), null); add("ocr", L.T("Text erkennen  Strg+T"), null);
-            add("drag", L.T("In andere App ziehen"), null);
-            add("select", L.T("Auswählen  V"), Tool.Select); add("arrow", L.T("Pfeil  A"), Tool.Arrow); add("text", "Text  T", Tool.Text); add("ruler", L.T("Lineal  U"), Tool.Ruler);
-            add("rect", L.T("Rechteck  R"), Tool.Rect); add("blur", L.T("Weichzeichnen  B"), Tool.Blur); add("pen", L.T("Freihand  P"), Tool.Pen);
-            add("crop", L.T("Zuschneiden  X"), Tool.Crop); add("oval", "Oval  O", Tool.Oval); add("line", L.T("Linie  L"), Tool.Line); add("step", L.T("Schrittzähler  N"), Tool.Step);
-            add("highlight", L.T("Textmarker  H"), Tool.Highlight); add("spot", "Spotlight  S", Tool.Spotlight); add("mag", L.T("Lupe  M"), Tool.Magnifier);
-            add("erase", L.T("Entfernen  E"), Tool.Erase);
-            add("undo", L.T("Rückgängig  Strg+Z"), null); add("redo", L.T("Wiederholen  Strg+Y"), null); add("backdrop", "Backdrop", null); add("addcap", L.T("Aufnahme hinzufügen"), null);
-            buttons.Add(new Btn { Id = "more", Tip = L.T("Weitere Werkzeuge") });
+            add("copy", L.T("Copy  Ctrl+C"), null); add("save", L.T("Save  Ctrl+S"), null); add("pin", L.T("Pin  Ctrl+P"), null); add("upload", L.T("Upload  Ctrl+U"), null); add("ocr", L.T("Recognize text  Ctrl+T"), null);
+            add("drag", L.T("Drag to another app"), null);
+            add("select", L.T("Select  V"), Tool.Select); add("arrow", L.T("Arrow  A"), Tool.Arrow); add("text", L.T("Text  T"), Tool.Text); add("ruler", L.T("Ruler  U"), Tool.Ruler);
+            add("rect", L.T("Rectangle  R"), Tool.Rect); add("blur", L.T("Blur  B"), Tool.Blur); add("pen", L.T("Freehand  P"), Tool.Pen);
+            add("crop", L.T("Crop  X"), Tool.Crop); add("oval", L.T("Oval  O"), Tool.Oval); add("line", L.T("Line  L"), Tool.Line); add("step", L.T("Step counter  N"), Tool.Step);
+            add("highlight", L.T("Highlighter  H"), Tool.Highlight); add("spot", L.T("Spotlight  S"), Tool.Spotlight); add("mag", L.T("Magnifier  M"), Tool.Magnifier);
+            add("erase", L.T("Erase  E"), Tool.Erase);
+            add("undo", L.T("Undo  Ctrl+Z"), null); add("redo", L.T("Redo  Ctrl+Y"), null); add("backdrop", L.T("Backdrop"), null); add("addcap", L.T("Add capture"), null);
+            buttons.Add(new Btn { Id = "more", Tip = L.T("More tools") });
         }
 
         // Kind the attribute bar talks about: the selection, or what the current tool makes.
@@ -62,23 +61,22 @@ namespace Glint
         List<Tuple<string, int, string>> AttrExtras()
         {
             var list = new List<Tuple<string, int, string>>();
-            if (AttrKind == Kind.Text) list.Add(Tuple.Create("font", 96, L.T("Schriftart")));
-            if (AttrKind == Kind.Magnifier) { list.Add(Tuple.Create("shape", 74, L.T("Form"))); list.Add(Tuple.Create("zoom", 40, "Zoom")); }
-            if (AttrKind == Kind.Blur || AttrKind == Kind.Pixelate) { list.Add(Tuple.Create("mode", 112, L.T("Weich oder Pixel"))); list.Add(Tuple.Create("strength", 120, L.T("Stärke"))); }
+            if (AttrKind == Kind.Text) list.Add(Tuple.Create("font", 96, L.T("Font")));
+            if (AttrKind == Kind.Magnifier) { list.Add(Tuple.Create("shape", 74, L.T("Shape"))); list.Add(Tuple.Create("zoom", 40, L.T("Zoom"))); }
+            if (AttrKind == Kind.Blur || AttrKind == Kind.Pixelate) { list.Add(Tuple.Create("mode", 112, L.T("Soft or pixel"))); list.Add(Tuple.Create("strength", 120, L.T("Strength"))); }
             return list;
         }
 
         int EffectStrength { get { return (int)Math.Round(sel != null && (sel.Kind == Kind.Blur || sel.Kind == Kind.Pixelate) ? sel.Width : width); } }
 
-        // Two halves, the active one lit, like the segmented controls in the settings.
         void DrawMode(Graphics g, Rectangle r, Font f, StringFormat sf)
         {
             bool pixel = AttrKind == Kind.Pixelate;
             using (var path = Renderer.Round(r, Ui.ControlRadius)) using (var br = new SolidBrush(Color.FromArgb(46, 46, 49))) g.FillPath(br, path);
             var half = new Rectangle(pixel ? r.X + r.Width / 2 : r.X, r.Y, r.Width / 2, r.Height);
             using (var path = Renderer.Round(Rectangle.Inflate(half, -2, -2), Ui.ControlRadius - 4)) using (var br = new SolidBrush(Hover)) g.FillPath(br, path);
-            g.DrawString(L.T("Weich"), f, pixel ? Brushes.Silver : Brushes.White, new Rectangle(r.X, r.Y, r.Width / 2, r.Height), sf);
-            g.DrawString("Pixel", f, pixel ? Brushes.White : Brushes.Silver, new Rectangle(r.X + r.Width / 2, r.Y, r.Width / 2, r.Height), sf);
+            g.DrawString(L.T("Soft"), f, pixel ? Brushes.Silver : Brushes.White, new Rectangle(r.X, r.Y, r.Width / 2, r.Height), sf);
+            g.DrawString(L.T("Pixel"), f, pixel ? Brushes.White : Brushes.Silver, new Rectangle(r.X + r.Width / 2, r.Y, r.Width / 2, r.Height), sf);
         }
 
         const int StrengthMax = 20;
@@ -103,7 +101,7 @@ namespace Glint
             Invalidate();
         }
 
-        static readonly string[] ShapeNames = { "Kreis", "Abgerundet", "Quadrat" };
+        static readonly string[] ShapeNames = { "Circle", "Rounded", "Square" };
 
         string AttrLabel(string id)
         {
@@ -159,7 +157,6 @@ namespace Glint
             attrPanel = Rectangle.Empty;
             if (AttrVisible)
             {
-                // Only the options that change something for this kind.
                 var k = AttrKind;
                 bool colorOn = k != Kind.Blur && k != Kind.Pixelate && k != Kind.Erase && k != Kind.Image;
                 bool widthOn = k != Kind.Text && k != Kind.Blur && k != Kind.Pixelate && k != Kind.Erase && k != Kind.Image && k != Kind.Spotlight;
@@ -170,15 +167,15 @@ namespace Glint
                 int ax = 13;
                 if (colorOn)
                 {
-                    for (int i = 0; i < Palette.Length; i++) { attrButtons.Add(new Btn { Id = "c" + i, Tip = L.T("Farbe"), R = new Rectangle(ax, 11, 18, 18) }); ax += 24; }
-                    attrButtons.Add(new Btn { Id = "cc", Tip = L.T("Eigene Farbe"), R = new Rectangle(ax, 11, 18, 18) }); ax += 24 + 16;
+                    for (int i = 0; i < Palette.Length; i++) { attrButtons.Add(new Btn { Id = "c" + i, Tip = L.T("Color"), R = new Rectangle(ax, 11, 18, 18) }); ax += 24; }
+                    attrButtons.Add(new Btn { Id = "cc", Tip = L.T("Custom color"), R = new Rectangle(ax, 11, 18, 18) }); ax += 24 + 16;
                 }
                 Action<string, string, int, int> add = (id, tip, w, after) => { attrButtons.Add(new Btn { Id = id, Tip = tip, R = new Rectangle(ax, 8, w, 24) }); ax += w + 4 + after; };
-                if (widthOn) { add("w-", L.T("Dünner"), 24, 0); add("w+", L.T("Dicker"), 24, 44); }
-                if (fillOn) add("fill", L.T("Füllung"), 62, 0);
-                if (handOn) add("hand", L.T("Handgezeichnet"), 62, 0);
+                if (widthOn) { add("w-", L.T("Thinner"), 24, 0); add("w+", L.T("Thicker"), 24, 44); }
+                if (fillOn) add("fill", L.T("Fill"), 62, 0);
+                if (handOn) add("hand", L.T("Hand-drawn"), 62, 0);
                 if (fillOn || handOn) ax += 12;
-                if (opacityOn) { add("o-", L.T("Weniger Deckkraft"), 24, 0); add("o+", L.T("Mehr Deckkraft"), 24, 44); }
+                if (opacityOn) { add("o-", L.T("Less opacity"), 24, 0); add("o+", L.T("More opacity"), 24, 44); }
                 if (extras.Count > 0 && ax > 13) ax += 8;
                 foreach (var ex in extras) add(ex.Item1, ex.Item3, ex.Item2, 0);
                 if (attrButtons.Count > 0)
@@ -189,7 +186,6 @@ namespace Glint
                 }
             }
 
-            // Backdrop choices, laid out like the color dots.
             backdropBtns.Clear();
             backdropPanel = Rectangle.Empty;
             if (backdropOpen)
@@ -199,9 +195,9 @@ namespace Glint
                 int n = Renderer.Gradients.Length + 2, pw = n * 28 + 18;
                 backdropPanel = new Rectangle(Math.Max(8, Math.Min(cw - pw - 8, anchor.X + anchor.Width / 2 - pw / 2)), (!attrPanel.IsEmpty ? attrPanel.Bottom : bb.R.Y >= BarH ? bb.R.Bottom : BarH) + 8, pw, 40); // below the attribute bar when both are open
                 int bx = backdropPanel.X + 12;
-                backdropBtns.Add(new Btn { Id = "bdoff", Tip = L.T("Aus"), R = new Rectangle(bx, backdropPanel.Y + 9, 22, 22) }); bx += 28;
-                for (int i = 0; i < Renderer.Gradients.Length; i++) { backdropBtns.Add(new Btn { Id = "bd" + i, Tip = "Backdrop", R = new Rectangle(bx, backdropPanel.Y + 9, 22, 22) }); bx += 28; }
-                backdropBtns.Add(new Btn { Id = "bdc", Tip = L.T("Eigene Farbe"), R = new Rectangle(bx, backdropPanel.Y + 9, 22, 22) });
+                backdropBtns.Add(new Btn { Id = "bdoff", Tip = L.T("Off"), R = new Rectangle(bx, backdropPanel.Y + 9, 22, 22) }); bx += 28;
+                for (int i = 0; i < Renderer.Gradients.Length; i++) { backdropBtns.Add(new Btn { Id = "bd" + i, Tip = L.T("Backdrop"), R = new Rectangle(bx, backdropPanel.Y + 9, 22, 22) }); bx += 28; }
+                backdropBtns.Add(new Btn { Id = "bdc", Tip = L.T("Custom color"), R = new Rectangle(bx, backdropPanel.Y + 9, 22, 22) });
             }
         }
 
@@ -319,9 +315,9 @@ namespace Glint
             Color shown = inside ? composed.GetPixel(hoverPx.X, hoverPx.Y) : picked ?? Color.FromArgb(70, 70, 75);
             using (var br = new SolidBrush(shown)) g.FillEllipse(br, colorRect.X, colorRect.Y + 8, 20, 20);
             using (var p = new Pen(Color.FromArgb(50, 255, 255, 255))) g.DrawEllipse(p, colorRect.X, colorRect.Y + 8, 20, 20);
-            InfoBlock(g, new Rectangle(colorRect.X + 28, colorRect.Y, 80, 36), Colors.Hex(shown), L.T("Tab: kopieren"));
-            InfoBlock(g, sizeRect, display.Width + "×" + display.Height + " px", L.T("Bildgröße"));
-            InfoBlock(g, zoomRect, (int)Math.Round(zoom * 100) + " %", "Zoom");
+            InfoBlock(g, new Rectangle(colorRect.X + 28, colorRect.Y, 80, 36), Colors.Hex(shown), L.T("Tab: copy"));
+            InfoBlock(g, sizeRect, display.Width + "×" + display.Height + " px", L.T("Image size"));
+            InfoBlock(g, zoomRect, (int)Math.Round(zoom * 100) + " %", L.T("Zoom"));
             PaintWindowButtons(g);
 
             if (!morePanel.IsEmpty)
@@ -382,7 +378,7 @@ namespace Glint
                         if (btn.Id == "strength") { DrawStrength(g, btn.R, f); continue; }
                         bool active = (btn.Id == "fill" && fill) || (btn.Id == "hand" && hand);
                         using (var path = Renderer.Round(btn.R, Ui.ControlRadius)) using (var br = new SolidBrush(active ? Hover : btn == hover ? Color.FromArgb(58, 58, 62) : Color.FromArgb(46, 46, 49))) g.FillPath(br, path);
-                        string t = btn.Id == "w-" || btn.Id == "o-" ? "−" : btn.Id == "w+" || btn.Id == "o+" ? "+" : btn.Id == "fill" ? L.T("Füllung") : btn.Id == "hand" ? L.T("Skizze") : AttrLabel(btn.Id);
+                        string t = btn.Id == "w-" || btn.Id == "o-" ? "−" : btn.Id == "w+" || btn.Id == "o+" ? "+" : btn.Id == "fill" ? L.T("Fill") : btn.Id == "hand" ? L.T("Sketch") : AttrLabel(btn.Id);
                         g.DrawString(t, f, Brushes.White, btn.R, sf);
                         if (btn.Id == "w+") g.DrawString(width.ToString("0") + " px", f, Brushes.Silver, btn.R.Right + 4, btn.R.Y + 4);
                         if (btn.Id == "o+") g.DrawString(opacity + " %", f, Brushes.Silver, btn.R.Right + 4, btn.R.Y + 4);
@@ -394,7 +390,7 @@ namespace Glint
                 float top = hover.R.Bottom + 8;
                 var area = new Rectangle(hover.R.X + hover.R.Width / 2 - 100, (int)top, 200, 28);
                 if (area.X < 4) area.X = 4;
-                string tip = hover.Id == "upload" && Busy("upload") ? L.T("Klicken zum Abbrechen") : hover.Tip;
+                string tip = hover.Id == "upload" && Busy("upload") ? L.T("Click to cancel") : hover.Tip;
                 var parts = tip.Split(new[] { "  " }, StringSplitOptions.None);
                 Glint.Chip.Draw(g, parts[0], area, parts.Length > 1 ? parts[1] : null);
             }

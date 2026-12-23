@@ -23,8 +23,8 @@ namespace Glint
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-            Application.ThreadException += (s, e) => Toast.Error(L.T("Unerwarteter Fehler"), "Unbehandelte Ausnahme", e.Exception);
-            AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Error("Schwerer Fehler", e.ExceptionObject as Exception);
+            Application.ThreadException += (s, e) => Toast.Error(L.T("Unexpected error"), "Unhandled exception", e.Exception);
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Error("Fatal error", e.ExceptionObject as Exception);
             Settings.Load();
             L.Init(Settings.Current.Language);
 #if SELFTEST
@@ -34,6 +34,7 @@ namespace Glint
             if (args.Length == 2 && args[0] == "--brand") { SelfTest.Brand(args[1]); return; }
             if (args.Length == 2 && args[0] == "--upload-test") { SelfTest.UploadTest(args[1]); return; }
             if (args.Length == 2 && args[0] == "--menu-shot") { SelfTest.MenuShot(args[1]); return; }
+            if (args.Length == 2 && args[0] == "--readme") { SelfTest.Readme(args[1]); return; }
 #endif
             if (args.Length == 1 && args[0] == "--uninstall") { Installer.Uninstall(); return; }
             if (Settings.Current.SetupDone && !Installer.RunningInstalled && Installer.CurrentIsNewer()) { Installer.ApplyUpdate(); return; }
@@ -56,7 +57,8 @@ namespace Glint
                 bool open = afterSetup || Array.IndexOf(args, "--settings") >= 0;
                 if (!relaunch) Application.Run(new Tray(Array.FindAll(args, a => !a.StartsWith("--")), open));
             }
-            if (relaunch || Tray.RelaunchRequested) System.Diagnostics.Process.Start(Installer.InstalledExe, "--settings");
+            if (Updater.RestartPending) Updater.Restart();
+            else if (relaunch || Tray.RelaunchRequested) System.Diagnostics.Process.Start(Installer.InstalledExe, "--settings");
         }
     }
 }

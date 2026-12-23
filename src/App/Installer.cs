@@ -22,7 +22,6 @@ namespace Glint
         const string RunValue = "Glint";
         public const string MutexName = "Local\\Glint.SingleInstance.v1";
 
-        // True when this exe is a newer build than the installed one.
         public static bool CurrentIsNewer()
         {
             if (!IsInstalled) return false;
@@ -37,7 +36,6 @@ namespace Glint
             return commit != "" && (parts.Length < 2 || !parts[1].StartsWith(commit, StringComparison.OrdinalIgnoreCase));
         }
 
-        // Asks a running Glint to quit and waits until it's gone.
         static void StopRunning()
         {
             System.Threading.EventWaitHandle quit;
@@ -59,11 +57,11 @@ namespace Glint
                 {
                     if (i < 5) { System.Threading.Thread.Sleep(300); continue; }
                     Log.Error("Update", ex);
-                    MessageBox.Show(L.T("Glint läuft noch. Beende es und starte das Update erneut."), "Glint", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(L.T("Glint is still running. Quit it and start the update again."), "Glint", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
             }
-            Log.Info("Aktualisiert auf " + Updater.Current);
+            Log.Info("Updated to " + Updater.Current);
             Process.Start(InstalledExe, "--settings");
         }
 
@@ -94,7 +92,7 @@ namespace Glint
             var st = s.GetType();
             st.InvokeMember("TargetPath", BindingFlags.SetProperty, null, s, new object[] { target });
             st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, s, new object[] { Path.GetDirectoryName(target) });
-            st.InvokeMember("Description", BindingFlags.SetProperty, null, s, new object[] { "Glint Screenshot-Tool" });
+            st.InvokeMember("Description", BindingFlags.SetProperty, null, s, new object[] { L.T("Glint screenshot tool") });
             st.InvokeMember("Save", BindingFlags.InvokeMethod, null, s, null);
         }
 
@@ -115,7 +113,7 @@ namespace Glint
                 k.SetValue("NoModify", 1, RegistryValueKind.DWord);
                 k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
             }
-            Log.Info("Installiert nach " + InstallDir);
+            Log.Info("Installed to " + InstallDir);
         }
 
         public static void RemoveEntries()
@@ -131,8 +129,8 @@ namespace Glint
 
         public static void Uninstall()
         {
-            if (MessageBox.Show(L.T("Glint vom Computer entfernen?"), "Glint", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            bool wipe = MessageBox.Show(L.T("Auch Einstellungen, gespeicherte Upload-Zugangsdaten und Logs löschen?\nDeine Screenshots bleiben erhalten."), "Glint", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+            if (MessageBox.Show(L.T("Remove Glint from this computer?"), "Glint", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            bool wipe = MessageBox.Show(L.T("Also delete settings, saved upload credentials and logs?\nYour screenshots are kept."), "Glint", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
             StopRunning();
             RemoveEntries();
             if (wipe && Directory.Exists(Settings.Dir)) Directory.Delete(Settings.Dir, true);

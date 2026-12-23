@@ -30,7 +30,7 @@ namespace Glint
                     g.ReleaseHdc(dest);
                     Native.ReleaseDC(IntPtr.Zero, screen);
                     if (includeGlass) Glass.SetCapturable(false);
-                    if (!ok) throw new InvalidOperationException("Bildschirmaufnahme fehlgeschlagen");
+                    if (!ok) throw new InvalidOperationException("Screen capture failed");
                 }
                 using (var g = Graphics.FromImage(b)) { g.CompositingMode = CompositingMode.SourceCopy; g.DrawImageUnscaled(t, 0, 0); }
             }
@@ -91,7 +91,6 @@ namespace Glint
             catch (Exception ex) when (ex is IOException || ex is OutOfMemoryException || ex is UnauthorizedAccessException) { Log.Error("Wallpaper", ex); return null; }
         }
 
-        // Puts a captured window on a background, with a soft shadow.
         public static Bitmap Decorate(Bitmap win, Rectangle screenRect, int radius, string mode, string colorHex, float dpiScale)
         {
             int margin = (int)Math.Round(44 * dpiScale);
@@ -158,9 +157,17 @@ namespace Glint
                         }
         }
 
+        // PrintWindow comes back white for Glint's own custom drawn windows, those are taken from the screen.
+        public static bool IsGlintWindow(IntPtr h)
+        {
+            var c = Control.FromHandle(h);
+            return c is ResizableForm || c is Glass || c is Editor || c is PinWindow;
+        }
+
         public static Bitmap GrabWindow(IntPtr h)
         {
             var bounds = Native.WindowBounds(h);
+            if (bounds.Width > 0 && IsGlintWindow(h)) { Native.DwmFlush(); Native.DwmFlush(); return Grab(bounds); }
             Native.RECT wr;
             if (bounds.Width <= 0 || !Native.GetWindowRect(h, out wr)) return Grab(bounds);
             var full = Rectangle.FromLTRB(wr.L, wr.T, wr.R, wr.B);
@@ -246,7 +253,7 @@ namespace Glint
                 CopyEncoded(s, ms);
                 Sounds.Play(Sounds.Kind.Copy);
             }
-            catch (Exception ex) { Toast.Error(L.T("Kopieren fehlgeschlagen"), "Kopieren", ex); }
+            catch (Exception ex) { Toast.Error(L.T("Copy failed"), "Copy", ex); }
             finally { if (s != null && s != own) s.Dispose(); own.Dispose(); }
         }
 
@@ -256,7 +263,7 @@ namespace Glint
             catch (Exception ex)
             {
                 try { File.Delete(path); } catch (IOException) { }
-                Toast.Error(L.T("Speichern fehlgeschlagen"), "Speichern", ex);
+                Toast.Error(L.T("Save failed"), "Save", ex);
             }
             finally { own.Dispose(); }
         }
@@ -349,13 +356,13 @@ namespace Glint
 
         public static Bitmap Load(string path)
         {
-            if (new FileInfo(path).Length > MaxOpenBytes) throw new InvalidOperationException("Datei ist zu groß");
+            if (new FileInfo(path).Length > MaxOpenBytes) throw new InvalidOperationException("File too large");
             if (path.EndsWith(".webp", StringComparison.OrdinalIgnoreCase))
             {
                 try { return WebP.Decode(path); }
                 catch (Exception ex)
                 {
-                    if (ex is NotSupportedException || ex is System.IO.FileFormatException) throw new InvalidOperationException("WebP-Bilderweiterungen von Microsoft fehlen", ex);
+                    if (ex is NotSupportedException || ex is System.IO.FileFormatException) throw new InvalidOperationException("Microsoft WebP Image Extensions are missing", ex);
                     throw;
                 }
             }

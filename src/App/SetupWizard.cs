@@ -57,13 +57,13 @@ namespace Glint
         public SetupWizard()
         {
             Ui.Refresh();
-            Text = L.T("Glint einrichten");
+            Text = L.T("Set up Glint");
             Icon = Brand.AppIcon;
             FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; BackColor = Ui.Bg; Font = Ui.Font; DoubleBuffered = true;
             ClientSize = Ui.S(W, H);
             rows = new List<Tuple<string, Toggle>> {
-                Tuple.Create(L.T("In Programme installieren"), install), Tuple.Create(L.T("Eintrag im Startmenü"), startMenu),
-                Tuple.Create(L.T("Verknüpfung auf dem Desktop"), desktop), Tuple.Create(L.T("Mit Windows starten"), autostart) };
+                Tuple.Create(L.T("Install to Programs"), install), Tuple.Create(L.T("Start menu entry"), startMenu),
+                Tuple.Create(L.T("Desktop shortcut"), desktop), Tuple.Create(L.T("Start with Windows"), autostart) };
             for (int i = 0; i < rows.Count; i++)
             {
                 var c = rows[i].Item2;
@@ -101,8 +101,8 @@ namespace Glint
         {
             step = i;
             foreach (var r in rows) r.Item2.Visible = i == 1;
-            primary.Caption = i == 0 ? L.T("Los geht's") : i == 1 ? L.T("Einrichten") : L.T("Glint starten");
-            secondary.Caption = i == 0 ? L.T("Ohne Einrichtung nutzen") : i == 1 ? L.T("Zurück") : "";
+            primary.Caption = i == 0 ? L.T("Get started") : i == 1 ? L.T("Set up") : L.T("Start Glint");
+            secondary.Caption = i == 0 ? L.T("Use without setup") : i == 1 ? L.T("Back") : "";
             secondary.Visible = i < 2;
             primary.Invalidate(); secondary.Invalidate();
             if (IsHandleCreated && Visible) Animate();
@@ -125,7 +125,7 @@ namespace Glint
             }
             catch (Exception ex)
             {
-                Log.Error("Einrichtung", ex);
+                Log.Error("Setup", ex);
                 failed = true;
                 Relaunch = false;
             }
@@ -176,14 +176,14 @@ namespace Glint
             float xh = 30, ww = Brand.WordmarkWidth(xh);
             Brand.DrawWordmark(g, (W - ww) / 2, 280 + rise * .6f, xh, Ui.Text, Brand.Pixel);
             using (var f = new Font("Segoe UI", 16f, GraphicsUnit.Pixel))
-                CenterText(g, L.T("Das Pixel, auf das es ankommt."), f, Ui.Text, 346, 28);
-            CenterText(g, L.T("Aufnehmen, markieren, anpinnen und teilen. Die Einrichtung dauert nur einen Moment und braucht keine Administratorrechte."), Ui.Small, Ui.Dim, 380, 64);
+                CenterText(g, L.T("The pixel that matters."), f, Ui.Text, 346, 28);
+            CenterText(g, L.T("Capture, annotate, pin and share. Setup takes a moment and needs no administrator rights."), Ui.Small, Ui.Dim, 380, 64);
         }
 
         void PaintOptions(Graphics g)
         {
-            CenterText(g, L.T("Wie soll Glint laufen?"), Ui.Title, Ui.Text, 56, 34);
-            CenterText(g, L.T("Das kannst du später jederzeit ändern."), Ui.Small, Ui.Dim, 94, 22);
+            CenterText(g, L.T("How should Glint run?"), Ui.Title, Ui.Text, 56, 34);
+            CenterText(g, L.T("You can change this at any time."), Ui.Small, Ui.Dim, 94, 22);
             Ui.Pill(g, new RectangleF(Pad, RowsTop, W - Pad * 2, rows.Count * RowH), Ui.Card, Ui.CardRadius);
             for (int i = 0; i < rows.Count; i++)
             {
@@ -200,15 +200,15 @@ namespace Glint
             float rise = (1 - ease) * 10;
             using (var logo = Brand.AppBitmap(176)) g.DrawImage(logo, (W - 88) / 2f, 128 + rise, 88, 88);
             using (var f = new Font("Segoe UI Semibold", 22.5f, GraphicsUnit.Pixel))
-                CenterText(g, failed ? L.T("Fast geschafft") : L.T("Alles bereit"), f, Ui.Text, 244, 40);
-            string text = failed ? L.T("Die Installation hat nicht geklappt, Details stehen im Log. Glint läuft trotzdem aus dem aktuellen Ordner.")
-                : install.On ? L.T("Glint wartet im Infobereich der Taskleiste.") + (autostart.On ? L.T(" Es startet ab jetzt mit Windows.") : "")
-                : L.T("Glint läuft aus dem aktuellen Ordner und wartet im Infobereich der Taskleiste.");
+                CenterText(g, failed ? L.T("Almost there") : L.T("All set"), f, Ui.Text, 244, 40);
+            string text = failed ? L.T("Installation failed, details are in the log. Glint still runs from the current folder.")
+                : install.On ? L.T("Glint is waiting in the system tray.") + (autostart.On ? L.T(" It now starts with Windows.") : "")
+                : L.T("Glint runs from the current folder and waits in the system tray.");
             CenterText(g, text, Ui.Font, Ui.Dim, 288, 56);
             using (var f = new Font("Segoe UI Semibold", 14.5f, GraphicsUnit.Pixel))
             {
                 string key = Settings.Pretty(Settings.Current.Hotkeys["Area"]);
-                string hint = L.T("startet eine Aufnahme");
+                string hint = L.T("starts a capture");
                 float kw = Math.Max(52, g.MeasureString(key, f).Width + 20), hw = g.MeasureString(hint, Ui.Font).Width;
                 float x = (W - kw - 10 - hw) / 2, y = 360;
                 Ui.Pill(g, new RectangleF(x, y, kw, 34), Ui.Well, 14);

@@ -5,7 +5,6 @@ using System.Drawing.Drawing2D;
 
 namespace Glint
 {
-    // Result of a toolbar action, drawn right on its button.
     class ButtonFx
     {
         public enum State { Busy, Done, Fail }
@@ -72,7 +71,6 @@ namespace Glint
             if (radius <= 0) return;
             using (var b = new SolidBrush(Green)) g.FillEllipse(b, cx - radius, cy - radius, radius * 2, radius * 2);
 
-            // The check draws itself in two strokes.
             float q = Clamp((ms - 120) / 180f);
             if (q <= 0) return;
             PointF p0 = new PointF(cx - 5 * s, cy + .3f * s), p1 = new PointF(cx - 1.5f * s, cy + 3.8f * s), p2 = new PointF(cx + 5.5f * s, cy - 3.6f * s);

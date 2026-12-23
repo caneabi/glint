@@ -7,7 +7,6 @@ using System.Web.Script.Serialization;
 
 namespace Glint
 {
-    // Reads ShareX custom uploader files (.sxcu).
     static class ShareXImport
     {
         const long MaxFile = 1024 * 1024;
@@ -42,10 +41,10 @@ namespace Glint
         public static Result Parse(string json)
         {
             var o = new JavaScriptSerializer { MaxJsonLength = (int)MaxFile * 2 }.DeserializeObject(json) as Dictionary<string, object>;
-            if (o == null) throw new InvalidOperationException("Keine ShareX-Datei");
+            if (o == null) throw new InvalidOperationException("Not a ShareX file");
             string url = Text(o, "RequestURL");
             if (url == "") url = Text(o, "RequestUrl");
-            if (url == "") throw new InvalidOperationException("ShareX-Datei ohne RequestURL");
+            if (url == "") throw new InvalidOperationException("ShareX file has no RequestURL");
 
             var r = new Result();
             var kinds = Text(o, "DestinationType");
@@ -87,7 +86,7 @@ namespace Glint
 
         public static Result Load(string path)
         {
-            if (new FileInfo(path).Length > MaxFile) throw new InvalidOperationException("ShareX-Datei ist zu groß");
+            if (new FileInfo(path).Length > MaxFile) throw new InvalidOperationException("ShareX file too large");
             return Parse(File.ReadAllText(path));
         }
     }

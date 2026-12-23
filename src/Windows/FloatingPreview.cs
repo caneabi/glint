@@ -13,8 +13,8 @@ namespace Glint
     {
         static readonly List<FloatingPreview> open = new List<FloatingPreview>();
         static readonly string[] Ids = { "edit", "copy", "save", "upload", "ocr", "pin" };
-        static readonly string[] Icon = { "pencil", "copy", "image", "cloud-upload", "scan-text", "pin" };
-        readonly string[] Tips = { "Editor", L.T("Kopieren"), L.T("Speichern"), L.T("Hochladen"), L.T("Text erkennen"), L.T("Anpinnen") };
+        static readonly string[] ActionIcons = { "pencil", "copy", "image", "cloud-upload", "scan-text", "pin" };
+        readonly string[] Tips = { L.T("Editor"), L.T("Copy"), L.T("Save"), L.T("Upload"), L.T("Recognize text"), L.T("Pin") };
         static readonly Color IconColor = Color.FromArgb(226, 227, 230);
         const int MarginBase = 8, MaxImgWBase = 284, MaxImgHBase = 190, RowHBase = 42, SpacingBase = 38, ButtonBase = 32;
         readonly float k;
@@ -82,12 +82,14 @@ namespace Glint
             base.OnFormClosed(e);
         }
         protected override void OnShown(EventArgs e) { base.OnShown(e); Activate(); }
+#if SELFTEST
         public void TestHover(int i) { hover = i; }
+#endif
 
         public override void PaintTo(Graphics g)
         {
-            DrawPanel(g, card, K(Ui.CardRadius));
-            using (var path = Renderer.Round(imgRect, K(Ui.CardRadius - MarginBase * 2))) // concentric with the card
+            DrawPanel(g, card, WindowDiameter);
+            using (var path = Renderer.Round(imgRect, Math.Max(4, WindowDiameter - K(MarginBase) * 2))) // concentric with the card
             {
                 var st = g.Save();
                 g.SetClip(path);
@@ -98,10 +100,10 @@ namespace Glint
             {
                 if (i == hover)
                     using (var path = Renderer.Round(rects[i], K(Ui.ControlRadius))) using (var b = new SolidBrush(Color.FromArgb(28, 255, 255, 255))) g.FillPath(b, path);
-                Icons.DrawLucide(g, Icon[i], rects[i].X + rects[i].Width / 2f, rects[i].Y + rects[i].Height / 2f, K(17), Math.Max(1.2f, k * 1.35f), IconColor);
+                Icons.DrawLucide(g, ActionIcons[i], rects[i].X + rects[i].Width / 2f, rects[i].Y + rects[i].Height / 2f, K(17), Math.Max(1.2f, k * 1.35f), IconColor);
             }
-            if (hoverDrag) Chip.Draw(g, L.T("In andere App ziehen"), imgRect);
-            else if (hover >= 0 || hoverClose) Chip.Draw(g, hoverClose ? L.T("Schließen") : Tips[hover], imgRect, KeyOf(hoverClose ? "close" : Ids[hover]));
+            if (hoverDrag) Chip.Draw(g, L.T("Drag to another app"), imgRect);
+            else if (hover >= 0 || hoverClose) Chip.Draw(g, hoverClose ? L.T("Close") : Tips[hover], imgRect, KeyOf(hoverClose ? "close" : Ids[hover]));
             if (inside)
             {
                 Ui.Disc(g, dragRect.X, dragRect.Y, dragRect.Width, hoverDrag ? Color.FromArgb(235, 60, 60, 65) : Color.FromArgb(170, 28, 28, 28));
@@ -166,8 +168,8 @@ namespace Glint
             switch (id)
             {
                 case "edit": handedOff = true; new Editor(img).Show(); Close(); break;
-                case "copy": Imaging.Copy(img); Toast.Show(L.T("In die Zwischenablage kopiert")); Close(); break;
-                case "save": Toast.Show(L.T("Gespeichert: ") + Path.GetFileName(Imaging.QuickSave(img))); Close(); break;
+                case "copy": Imaging.Copy(img); Toast.Show(L.T("Copied to clipboard")); Close(); break;
+                case "save": Toast.Show(L.T("Saved: ") + Path.GetFileName(Imaging.QuickSave(img))); Close(); break;
                 case "upload": Uploader.RunActive(img); Close(); break;
                 case "ocr": handedOff = true; Tray.Instance.OcrAndCopy(img); Close(); break;
                 case "pin": handedOff = true; new PinWindow(img).Show(); Close(); break;

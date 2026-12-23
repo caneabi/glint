@@ -254,7 +254,9 @@ namespace Glint
             g.CompositingMode = CompositingMode.SourceOver;
         }
 
+#if SELFTEST
         public void TestFrame(Graphics g) { dragging = true; Recompose(); PaintAll(g); dragging = false; }
+#endif
 
         Bitmap IImageSource.CurrentImage() { return Export(); }
 
@@ -344,7 +346,7 @@ namespace Glint
                 rgn.Exclude(r); g.FillRegion(b, rgn);
             }
             using (var p = new Pen(Color.White, 1.5f)) g.DrawRectangle(p, r.X, r.Y, r.Width, r.Height);
-            Chip(g, c.Width + " × " + c.Height + L.T("   ↵ anwenden · A trim · C Farbe"), r.X, r.Y - 26);
+            Chip(g, c.Width + " × " + c.Height + L.T("   ↵ apply · A trim · C color"), r.X, r.Y - 26);
         }
 
         static void Chip(Graphics g, string s, float x, float y)
@@ -774,7 +776,7 @@ namespace Glint
                 case Keys.F:
                     var s = Settings.Current;
                     s.ColorFormat = Colors.Formats[(Array.IndexOf(Colors.Formats, s.ColorFormat) + 1) % Colors.Formats.Length];
-                    s.Save(); Note(L.T("Farbformat: ") + s.ColorFormat.ToUpper(), 1600); return true;
+                    s.Save(); Note(L.T("Color format: ") + s.ColorFormat.ToUpper(), 1600); return true;
             }
             if (tool == Tool.Crop && crop.HasValue)
             {
@@ -798,9 +800,10 @@ namespace Glint
         {
             foreach (var f in (string[])e.Data.GetData(DataFormats.FileDrop))
                 try { AddImage(Imaging.Load(f)); }
-                catch (Exception ex) { Log.Error("Einfügen von " + f, ex); Note(L.T("Keine gültige Bilddatei"), 4000); }
+                catch (Exception ex) { Log.Error("Paste from " + f, ex); Note(L.T("Not a valid image file"), 4000); }
         }
 
+#if SELFTEST
         public Tool CurrentTool { get { return tool; } }
         public Obj Selected { get { return sel; } }
         public void TestDrag(Tool t, PointF from, PointF to)
@@ -828,5 +831,7 @@ namespace Glint
 
         public void SetBackdrop(int i) { backdrop = i; backdropColor = null; Recompose(); }
         public void SetFitSize(Size s) { ClientSize = s; }
+#endif
+
     }
 }

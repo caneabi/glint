@@ -7,7 +7,6 @@ using System.Windows.Forms;
 
 namespace Glint
 {
-    // Picked colors: two slots with their contrast, every format to copy, recent history.
     class ColorPanel : Glass
     {
         const int W = 320, H0 = 478, PaletteH = 62, Pad = 20, HistoryMax = 12;
@@ -56,7 +55,6 @@ namespace Glint
             instance.Activate();
         }
 
-        // Fades in and slides up a little, the swatches pop in after it.
         const int AppearMs = 220, PopMs = 320, Slide = 14;
         readonly Timer anim = new Timer { Interval = 15 };
         readonly System.Diagnostics.Stopwatch[] popClock = { new System.Diagnostics.Stopwatch(), new System.Diagnostics.Stopwatch() };
@@ -99,14 +97,13 @@ namespace Glint
         {
             var c = popClock[slot];
             if (!c.IsRunning) return 1;
-            // The second swatch follows a moment later.
             float t = Math.Max(0, Math.Min(1, (c.ElapsedMilliseconds - (appearClock.IsRunning ? slot * 70 : 0)) / (float)PopMs));
             return .86f + .14f * Back(t);
         }
 
         ColorPanel()
         {
-            Text = L.T("Glint – Farbe");
+            Text = L.T("Glint – Color");
             Font = Ui.Font;
             ClientSize = new Size(Ui.S(W) + S * 2, Ui.S(H) + S * 2);
             KeyPreview = true;
@@ -139,7 +136,7 @@ namespace Glint
             list.Remove(hex);
             list.Insert(0, hex);
             while (list.Count > HistoryMax) list.RemoveAt(list.Count - 1);
-            try { Settings.Current.Save(); } catch (Exception ex) { Log.Error("Farbverlauf speichern", ex); }
+            try { Settings.Current.Save(); } catch (Exception ex) { Log.Error("Save color history", ex); }
             Invalidate();
         }
 
@@ -258,10 +255,10 @@ namespace Glint
 
         public override void PaintTo(Graphics g)
         {
-            DrawPanel(g, PanelRect, Ui.S(Ui.CardRadius));
+            DrawPanel(g, PanelRect, WindowDiameter);
             if (content == null || content.Size != ClientSize || contentDirty)
             {
-                if (content == null || content.Size != ClientSize) { if (content != null) content.Dispose(); content = new Bitmap(ClientSize.Width, ClientSize.Height); }
+                if (content == null || content.Size != ClientSize) { if (content != null) content.Dispose(); content = new Bitmap(ClientSize.Width, ClientSize.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb); }
                 using (var cg = Graphics.FromImage(content)) { cg.Clear(Color.Transparent); DrawContent(cg); }
                 contentDirty = false;
             }
@@ -274,7 +271,7 @@ namespace Glint
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit; // ClearType breaks on a transparent window
             g.TranslateTransform(S, S);
             g.ScaleTransform(Ui.F, Ui.F);
-            using (var b = new SolidBrush(Ui.Text)) g.DrawString(L.T("Farbe"), Head, b, Pad - 2, 17);
+            using (var b = new SolidBrush(Ui.Text)) g.DrawString(L.T("Color"), Head, b, Pad - 2, 17);
             IconButton(g, PickR, "droplet", "pick");
             IconButton(g, CloseR, "x", "close");
 
@@ -301,12 +298,12 @@ namespace Glint
             float s = PopScale(i);
             var r = Rectangle.Round(RectangleF.Inflate(full, -(1 - s) * full.Width / 2, -(1 - s) * full.Height / 2));
             var c = slots[i];
-            Ui.Pill(g, r, c, Ui.ControlRadius);
-            if (i == active) using (var path = Renderer.Round(RectangleF.Inflate(r, 2.5f, 2.5f), Ui.ControlRadius + 5)) using (var p = new Pen(Ui.Accent, 2)) g.DrawPath(p, path);
-            else using (var path = Renderer.Round(r, Ui.ControlRadius)) using (var p = new Pen(Color.FromArgb(40, 255, 255, 255))) g.DrawPath(p, path);
+            Ui.Pill(g, r, c, Ui.CardRadius);
+            if (i == active) using (var path = Renderer.Round(RectangleF.Inflate(r, 2.5f, 2.5f), Ui.CardRadius + 5)) using (var p = new Pen(Ui.Accent, 2)) g.DrawPath(p, path);
+            else using (var path = Renderer.Round(r, Ui.CardRadius)) using (var p = new Pen(Color.FromArgb(40, 255, 255, 255))) g.DrawPath(p, path);
             using (var b = new SolidBrush(Color.FromArgb(200, Renderer.Contrast(c))))
             {
-                g.DrawString(i == 0 ? L.T("Vordergrund") : L.T("Hintergrund"), Ui.Small, b, r.X + 12, r.Bottom - 38);
+                g.DrawString(i == 0 ? L.T("Foreground") : L.T("Background"), Ui.Small, b, r.X + 12, r.Bottom - 38);
                 g.DrawString(Colors.Hex(c), Mono, b, r.X + 12, r.Bottom - 22);
             }
         }
@@ -314,12 +311,12 @@ namespace Glint
         void DrawContrast(Graphics g)
         {
             var r = new Rectangle(Pad, ContrastY, W - Pad * 2, 66);
-            Ui.Pill(g, r, Ui.Card, Ui.ControlRadius);
+            Ui.Pill(g, r, Ui.Card, Ui.CardRadius);
             double ratio = Colors.Wcag(slots[0], slots[1]), lc = Colors.Apca(slots[0], slots[1]);
             using (var b = new SolidBrush(Ui.Text)) g.DrawString(ratio.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " : 1", Big, b, r.X + 12, r.Y + 8);
             using (var b = new SolidBrush(Ui.Dim)) g.DrawString("APCA Lc " + Math.Round(lc), Ui.Small, b, r.X + 14, r.Y + 42);
             float x = r.Right - 12;
-            foreach (var t in new[] { Tuple.Create("AAA", ratio >= 7), Tuple.Create("AA", ratio >= 4.5), Tuple.Create(L.T("AA groß"), ratio >= 3) })
+            foreach (var t in new[] { Tuple.Create("AAA", ratio >= 7), Tuple.Create("AA", ratio >= 4.5), Tuple.Create(L.T("AA large"), ratio >= 3) })
             {
                 float w = g.MeasureString(t.Item1, Badge).Width + 22;
                 x -= w;
@@ -335,11 +332,11 @@ namespace Glint
         void DrawFormats(Graphics g)
         {
             var card = new Rectangle(Pad, FormatsY, W - Pad * 2, RowH * Colors.Formats.Length);
-            Ui.Pill(g, card, Ui.Card, Ui.ControlRadius);
+            Ui.Pill(g, card, Ui.Card, Ui.CardRadius);
             for (int i = 0; i < Colors.Formats.Length; i++)
             {
                 var r = RowR(i);
-                if (i == hoverRow) using (var path = Renderer.Round(RectangleF.Inflate(r, -4, -3), Ui.SmallRadius)) using (var b = new SolidBrush(Ui.Well)) g.FillPath(b, path);
+                if (i == hoverRow) using (var path = Renderer.Round(RectangleF.Inflate(r, -4, -3), Ui.CardRadius - 8)) using (var b = new SolidBrush(Ui.Well)) g.FillPath(b, path);
                 if (i > 0) Ui.Hairline(g, r.X + 12, r.Y, r.Right - 12, r.Y);
                 using (var b = new SolidBrush(Ui.Dim)) g.DrawString(Colors.Formats[i].ToUpperInvariant(), Ui.Small, b, r.X + 12, r.Y + 9);
                 string value = Colors.Format(slots[active], Colors.Formats[i]);
@@ -354,24 +351,24 @@ namespace Glint
         void DrawPalette(Graphics g)
         {
             if (palette.Count == 0) return;
-            using (var b = new SolidBrush(Ui.Dim)) g.DrawString("Palette", Ui.Small, b, Pad - 1, PaletteY);
+            using (var b = new SolidBrush(Ui.Dim)) g.DrawString(L.T("Palette"), Ui.Small, b, Pad - 1, PaletteY);
             using (var b = new SolidBrush(Ui.Accent))
             using (var sf = new StringFormat { Alignment = StringAlignment.Far })
-                g.DrawString(L.T("Alle kopieren"), Ui.Small, b, new RectangleF(CopyAllR.X, CopyAllR.Y + 2, CopyAllR.Width, 18), sf);
+                g.DrawString(L.T("Copy all"), Ui.Small, b, new RectangleF(CopyAllR.X, CopyAllR.Y + 2, CopyAllR.Width, 18), sf);
             for (int i = 0; i < palette.Count; i++)
             {
                 var r = SwatchR(i);
-                Ui.Pill(g, r, palette[i], Ui.SmallRadius);
-                using (var path = Renderer.Round(r, Ui.SmallRadius)) using (var p = new Pen(i == hoverPalette ? Ui.Text : Color.FromArgb(50, 255, 255, 255), i == hoverPalette ? 2 : 1)) g.DrawPath(p, path);
+                Ui.Pill(g, r, palette[i], Ui.ControlRadius);
+                using (var path = Renderer.Round(r, Ui.ControlRadius)) using (var p = new Pen(i == hoverPalette ? Ui.Text : Color.FromArgb(50, 255, 255, 255), i == hoverPalette ? 2 : 1)) g.DrawPath(p, path);
             }
         }
 
         void DrawHistory(Graphics g)
         {
-            using (var b = new SolidBrush(Ui.Dim)) g.DrawString(L.T("Verlauf"), Ui.Small, b, Pad - 1, HistoryY);
+            using (var b = new SolidBrush(Ui.Dim)) g.DrawString(L.T("History"), Ui.Small, b, Pad - 1, HistoryY);
             var history = History();
             if (history.Count == 0)
-                using (var b = new SolidBrush(Ui.Dim)) g.DrawString(L.T("Noch keine Farben"), Ui.Small, b, Pad - 1, HistoryY + 22);
+                using (var b = new SolidBrush(Ui.Dim)) g.DrawString(L.T("No colors yet"), Ui.Small, b, Pad - 1, HistoryY + 22);
             for (int i = 0; i < history.Count; i++)
             {
                 var r = DotR(i);

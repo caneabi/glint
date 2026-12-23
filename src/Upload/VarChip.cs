@@ -4,7 +4,6 @@ using System.Windows.Forms;
 
 namespace Glint
 {
-    // Click copies the variable.
     class VarChip : UiControl
     {
         static readonly Font Mono = new Font("Consolas", 11.5f, GraphicsUnit.Pixel);
@@ -21,7 +20,7 @@ namespace Glint
             reset.Tick += delegate { reset.Stop(); copied = false; Invalidate(); };
         }
 
-        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); if (Hovered != null) Hovered(Hint + "  ·  " + L.T("Klicken zum Kopieren")); }
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); if (Hovered != null) Hovered(Hint + "  ·  " + L.T("Click to copy")); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (Hovered != null) Hovered(null); }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -29,7 +28,7 @@ namespace Glint
             Clipboard.SetText(Variable);
             copied = true; reset.Stop(); reset.Start();
             Invalidate();
-            if (Hovered != null) Hovered(L.T("Kopiert") + ": " + Variable);
+            if (Hovered != null) Hovered(L.T("Copied") + ": " + Variable);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -43,7 +42,6 @@ namespace Glint
         protected override void Dispose(bool d) { if (d) reset.Dispose(); base.Dispose(d); }
     }
 
-    // Color preview, opens the picker.
     class ColorSwatch : UiControl
     {
         public Func<Color> Current;

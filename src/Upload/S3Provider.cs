@@ -47,9 +47,9 @@ namespace Glint
         {
             string endpoint = d.Type == "r2" ? "https://" + d.Account.Trim() + ".r2.cloudflarestorage.com" : d.Url.Trim().TrimEnd('/');
             string region = d.Type == "r2" ? "auto" : (string.IsNullOrWhiteSpace(d.Region) ? "us-east-1" : d.Region.Trim());
-            if (d.Type == "r2" && string.IsNullOrWhiteSpace(d.Account)) throw new InvalidOperationException("Account-ID fehlt");
-            if (d.Type == "s3" && string.IsNullOrWhiteSpace(d.Url)) throw new InvalidOperationException("Endpoint fehlt");
-            if (string.IsNullOrWhiteSpace(d.Bucket) || string.IsNullOrWhiteSpace(d.AccessKey) || string.IsNullOrEmpty(d.SecretKey)) throw new InvalidOperationException("Bucket oder Zugangsschlüssel fehlt");
+            if (d.Type == "r2" && string.IsNullOrWhiteSpace(d.Account)) throw new InvalidOperationException("Missing account ID");
+            if (d.Type == "s3" && string.IsNullOrWhiteSpace(d.Url)) throw new InvalidOperationException("Missing endpoint");
+            if (string.IsNullOrWhiteSpace(d.Bucket) || string.IsNullOrWhiteSpace(d.AccessKey) || string.IsNullOrEmpty(d.SecretKey)) throw new InvalidOperationException("Missing bucket or access key");
             string prefix = (d.Prefix ?? "").Trim().Trim('/');
             string key = prefix.Length > 0 ? prefix + "/" + name : name;
             string encodedKey = string.Join("/", key.Split('/').Select(UriEncode));

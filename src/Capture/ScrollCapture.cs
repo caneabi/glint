@@ -16,7 +16,7 @@ namespace Glint
 {
     static class ScrollCapture
     {
-        public static async Task<Bitmap> Run(Rectangle r, int maxHeight)
+        public static async Task<(Bitmap Image, bool Incomplete)> Run(Rectangle r, int maxHeight)
         {
             var home = Cursor.Position;
             Native.GetAsyncKeyState(0x1B); // forget older presses
@@ -26,18 +26,35 @@ namespace Glint
                 try
                 {
                     st.Add(Imaging.Grab(r));
-                    int stale = 0;
-                    while (st.Height < maxHeight)
-                    {
-                        Native.mouse_event(0x0800, 0, 0, -240, IntPtr.Zero);
-                        if (await EscDuring(320)) break;
-                        if (st.Add(Imaging.Grab(r))) stale = 0;
-                        else if (++stale >= 2) break;
-                    }
+                    bool incomplete = await Advance(st, maxHeight, () => Imaging.Grab(r),
+                        () => Native.mouse_event(0x0800, 0, 0, r.Height < 600 ? -120 : -240, IntPtr.Zero), EscDuring);
+                    return (st.Result(), incomplete);
                 }
                 finally { Native.SetCursorPos(home.X, home.Y); }
-                return st.Result();
             }
+        }
+
+        // Returns true only for alignment failure. Never scroll past an unmatched frame.
+        internal static async Task<bool> Advance(Stitcher st, int maxHeight, Func<Bitmap> grab,
+            Action wheel, Func<int, Task<bool>> cancelDuring)
+        {
+            int unchanged = 0;
+            int[] delays = { 320, 140, 260, 480 };
+            while (st.Height < maxHeight)
+            {
+                wheel();
+                var match = Stitcher.Match.Unchanged;
+                foreach (int delay in delays)
+                {
+                    if (await cancelDuring(delay)) return false;
+                    match = st.TryAdd(grab());
+                    if (match == Stitcher.Match.Added) break;
+                }
+                if (match == Stitcher.Match.NoOverlap) return true;
+                if (match == Stitcher.Match.Added) unchanged = 0;
+                else if (++unchanged >= 2) break;
+            }
+            return false;
         }
 
         // Polls often, a quick tap would slip through otherwise.

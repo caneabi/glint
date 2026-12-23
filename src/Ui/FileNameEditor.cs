@@ -29,11 +29,10 @@ namespace Glint
             g.ScaleTransform(Ui.F, Ui.F);
             using (var b = new SolidBrush(Ui.Dim))
             using (var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
-                g.DrawString(L.T("Vorschau: ") + FileNames.Preview(input.Value, urlSafe, ext), Ui.Small, b, new RectangleF(0, Height / Ui.F - 22, Width / Ui.F, 18), sf);
+                g.DrawString(L.T("Preview: ") + FileNames.Preview(input.Value, urlSafe, ext), Ui.Small, b, new RectangleF(0, Height / Ui.F - 22, Width / Ui.F, 18), sf);
         }
     }
 
-    // The variables both file names can use.
     class FileNameVars : Panel
     {
         readonly List<VarChip> chips = new List<VarChip>();
@@ -45,9 +44,9 @@ namespace Glint
             BackColor = Ui.Card; DoubleBuffered = true; Height = Ui.S(88);
             SetStyle(ControlStyles.ResizeRedraw, true);
             var vars = new[] {
-                Tuple.Create("{date}", L.T("Datum, z. B. 2026-11-07")), Tuple.Create("{time}", L.T("Uhrzeit, z. B. 14-30-05")), Tuple.Create("{date:dd.MM.yyyy}", L.T("Datum in eigenem Format")),
-                Tuple.Create("{random}", L.T("Zufallswert")), Tuple.Create("{random:6}", L.T("Zufallswert mit fester Länge")), Tuple.Create("{counter}", L.T("Fortlaufende Nummer")), Tuple.Create("{counter:3}", L.T("Nummer mit führenden Nullen")),
-                Tuple.Create("{width}", L.T("Bildbreite")), Tuple.Create("{height}", L.T("Bildhöhe")), Tuple.Create("{user}", L.T("Windows-Benutzer")) };
+                Tuple.Create("{date}", L.T("Date, e.g. 2026-11-07")), Tuple.Create("{time}", L.T("Time, e.g. 14-30-05")), Tuple.Create("{date:dd.MM.yyyy}", L.T("Date in your own format")),
+                Tuple.Create("{random}", L.T("Random value")), Tuple.Create("{random:6}", L.T("Random value with fixed length")), Tuple.Create("{counter}", L.T("Running number")), Tuple.Create("{counter:3}", L.T("Number with leading zeros")),
+                Tuple.Create("{width}", L.T("Image width")), Tuple.Create("{height}", L.T("Image height")), Tuple.Create("{user}", L.T("Windows user")) };
             foreach (var v in vars)
             {
                 var chip = new VarChip(v.Item1, v.Item2) { BackColor = Ui.Card };
@@ -76,7 +75,7 @@ namespace Glint
             g.ScaleTransform(Ui.F, Ui.F);
             using (var b = new SolidBrush(Ui.Dim))
             using (var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
-                g.DrawString(hint ?? L.T("Klicken zum Kopieren"), Ui.Small, b, new RectangleF(0, hintY / Ui.F, Width / Ui.F, 18), sf);
+                g.DrawString(hint ?? L.T("Click to copy"), Ui.Small, b, new RectangleF(0, hintY / Ui.F, Width / Ui.F, 18), sf);
         }
     }
 }

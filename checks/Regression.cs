@@ -1,0 +1,374 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Globalization;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace Glint
+{
+    // Run with dotnet build -c Checks, then bin/Checks/net48/Glint.Checks.exe.
+    static class Regression
+    {
+        static void Check(bool ok, string name)
+        {
+            if (!ok) throw new Exception(name);
+            Console.WriteLine("PASS " + name);
+        }
+
+        static Color Row(int i) { return Color.FromArgb(unchecked(i * 7919) | unchecked((int)0xff000000)); }
+        static Bitmap Frame(int offset, bool dynamic = false)
+        {
+            var b = new Bitmap(100, 400);
+            using (var g = Graphics.FromImage(b))
+            {
+                g.Clear(Color.Gray);
+                for (int y = 0; y < 330; y++)
+                    using (var pen = new Pen(Row(offset + y))) g.DrawLine(pen, 0, y + 40, 99, y + 40);
+                if (dynamic) g.FillRectangle(Brushes.Red, 20, 120, 10, 20);
+            }
+            return b;
+        }
+
+        static Bitmap TextFrame(Bitmap page, int start)
+        {
+            var b = new Bitmap(600, 400);
+            using (var g = Graphics.FromImage(b))
+            {
+                g.Clear(Color.Gray);
+                g.DrawImage(page, new Rectangle(0, 40, 600, 330), new Rectangle(0, start, 600, 330), GraphicsUnit.Pixel);
+            }
+            return b;
+        }
+
+        static void TextPage()
+        {
+            using (var page = new Bitmap(600, 3000))
+            using (var st = new Stitcher())
+            {
+                using (var g = Graphics.FromImage(page))
+                using (var font = new Font("Consolas", 12))
+                {
+                    g.Clear(Color.White);
+                    for (int y = 0; y < 3000; y += 37)
+                        g.DrawString("Search result " + y, font, Brushes.Black, 70, y);
+                }
+                for (int i = 0; i <= 20; i++)
+                    if (!st.Add(TextFrame(page, i * 120))) throw new Exception("Text frame " + i);
+                Check(st.Add(TextFrame(page, 2413)), "Short final scroll");
+                using (var res = st.Result())
+                {
+                    Check(res.Height == 2813, "Repeated text blocks");
+                    for (int y = 0; y < 2743; y++)
+                        for (int x = 70; x < 280; x += 3)
+                            if (res.GetPixel(x, y + 40) != page.GetPixel(x, y)) throw new Exception("Text seam " + y);
+                    Console.WriteLine("PASS text rows and whitespace");
+                }
+            }
+        }
+
+        static void PumpUntil(Func<bool> ready)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (!ready())
+            {
+                if (watch.ElapsedMilliseconds > 4000) throw new Exception("Language animation timed out");
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(10);
+            }
+        }
+
+        static void DownloadFeedback(string dir, Func<string, Stream> local)
+        {
+            using (var picker = new LanguagePicker("en"))
+            using (var popup = picker.CreatePopup())
+            {
+                int attempts = 0, failures = 0;
+                string picked = null;
+                picker.Failed = ex => failures++;
+                picker.Pick = code => picked = code;
+                picker.Download = code =>
+                {
+                    attempts++;
+                    if (attempts == 1) return Task.FromException(new IOException("Offline"));
+                    return Task.Run(() => LanguagePacks.Install(code, dir, local));
+                };
+                var row = (ToolStripMenuItem)popup.Items["de"];
+                popup.Show(new Point(-10000, -10000));
+                row.PerformClick();
+                row.PerformClick();
+                Check(popup.Visible && attempts == 1 && row.AccessibleName.Contains("Downloading"), "Busy menu blocks duplicate requests");
+                PumpUntil(() => failures == 1);
+                Check(popup.Visible && picked == null, "Retry without closing on error");
+                row.PerformClick();
+                PumpUntil(() => row.Checked);
+                Check(popup.Visible && picked == null && !((ToolStripMenuItem)popup.Items[1]).Checked, "Success before switching");
+                PumpUntil(() => picked != null);
+                Check(!popup.Visible && picked == "de" && attempts == 2, "Switch after feedback");
+                File.Delete(Path.Combine(dir, "de.json"));
+            }
+        }
+
+        [STAThread]
+        static int Main()
+        {
+            try { Run(); return 0; }
+            catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+        }
+
+        static void AreaShortcuts()
+        {
+            var original = Settings.Current;
+            string file = Path.GetTempFileName();
+            Settings.FileOverride = file;
+            try
+            {
+                File.WriteAllText(file, "hotkey.Area=Ctrl+Shift+A");
+                Settings.Current = new Settings();
+                Settings.Load();
+                var s = Settings.Current;
+                Check(s.Hotkeys["Area"] == "Ctrl+Shift+A" && s.Hotkeys["AreaCopy"] == "" &&
+                    s.Hotkeys["AreaEditor"] == "", "Keep existing area key and leave direct actions unassigned");
+                s.Hotkeys["AreaCopy"] = "PrintScreen";
+                s.Hotkeys["AreaEditor"] = "Shift+PrintScreen";
+                s.Save();
+                Settings.Current = new Settings();
+                Settings.Load();
+                s = Settings.Current;
+                Check(s.Hotkeys["Area"] == "Ctrl+Shift+A" && s.Hotkeys["AreaCopy"] == "PrintScreen" &&
+                    s.Hotkeys["AreaEditor"] == "Shift+PrintScreen", "Save three independent area shortcuts");
+                foreach (string mode in new[] { "copy", "editor", "thumbnail" })
+                {
+                    s.After = mode;
+                    Check(s.AfterCapture("AreaCopy") == "copy" && s.AfterCapture("AreaEditor") == "editor" &&
+                        s.AfterCapture("Area") == mode && s.AfterCapture(null) == mode && s.After == mode,
+                        "Direct area actions preserve " + mode);
+                }
+            }
+            finally
+            {
+                Settings.Current = original;
+                Settings.FileOverride = null;
+                File.Delete(file);
+            }
+        }
+
+        static void Updates()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            string target = Path.Combine(dir, "Glint.exe");
+            try
+            {
+                File.WriteAllText(target, "original");
+                var invalid = new Updater.Info { Digest = "sha256:" + new string('0', 64) };
+                try { Updater.Replace(target, new byte[] { 1 }, invalid); throw new Exception("Invalid update accepted"); }
+                catch (InvalidDataException) { }
+                Check(File.ReadAllText(target) == "original" && Directory.GetFiles(dir).Length == 1, "Reject damaged update without replacing Glint");
+                if (Environment.GetEnvironmentVariable("GLINT_CHECK_UPDATES") != "1") return;
+                foreach (string channel in new[] { "stable", "nightly" })
+                {
+                    var info = Updater.Fetch(channel);
+                    var bytes = Updater.Download(info);
+                    var old = File.ReadAllBytes(target);
+                    Updater.Replace(target, bytes, info);
+                    Updater.Verify(File.ReadAllBytes(target), info.Digest);
+                    Check(System.Linq.Enumerable.SequenceEqual(old, File.ReadAllBytes(target + ".previous")), "Verified update and backup " + info.Label);
+                }
+            }
+            finally { Directory.Delete(dir, true); }
+        }
+
+        static void Run()
+        {
+            AreaShortcuts();
+            Updates();
+            var originals = File.ReadAllLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", "lucide.paths"));
+            Check(originals.Length == IconData.Paths.Count, "All vector icons present");
+            foreach (var line in originals)
+            {
+                int split = line.IndexOf(' ');
+                if (IconData.Paths[line.Substring(0, split)] != line.Substring(split + 1))
+                    throw new Exception("Icon changed: " + line.Substring(0, split));
+            }
+            using (var icon = new Bitmap(32, 32))
+            using (var g = Graphics.FromImage(icon))
+            {
+                foreach (var name in IconData.Paths.Keys)
+                    Icons.DrawLucide(g, name, 16, 16, 24, 1.5f, Color.White);
+                Check(IconData.Paths.Count > 0, "Embedded icon paths render");
+            }
+            TextPage();
+            using (var st = new Stitcher())
+            {
+                st.Add(Frame(0));
+                for (int i = 1; i <= 130; i++)
+                    if (!st.Add(Frame(i * 120))) throw new Exception("Long page " + i);
+                Check(st.TryAdd(Frame(15600)) == Stitcher.Match.Unchanged, "End of page");
+                using (var res = st.Result())
+                {
+                    Check(res.Height == 16000, "16k capture");
+                    for (int y = 0; y < res.Height; y++)
+                    {
+                        var expected = y < 40 || y >= res.Height - 30 ? Color.Gray : Row(y - 40);
+                        if (res.GetPixel(50, y).ToArgb() != expected.ToArgb()) throw new Exception("Seam " + y);
+                    }
+                    Console.WriteLine("PASS all rows including fixed header and footer");
+                }
+            }
+            using (var st = new Stitcher())
+            {
+                st.Add(Frame(0));
+                int wheels = 0, grabs = 0;
+                bool failed = ScrollCapture.Advance(st, 20000,
+                    () => ++grabs == 1 ? Frame(900) : Frame(120, true),
+                    () => wheels++, ms => Task.FromResult(false)).GetAwaiter().GetResult();
+                Check(!failed && wheels == 3 && grabs == 10, "Retry before advancing, dynamic content and bounded stop");
+                using (var res = st.Result()) Check(res.Height == 520, "Recovered height");
+                wheels = 0;
+                failed = ScrollCapture.Advance(st, 20000, () => Frame(900), () => wheels++,
+                    ms => Task.FromResult(false)).GetAwaiter().GetResult();
+                Check(failed && wheels == 1, "No blind scrolling on mismatch");
+                Check(!ScrollCapture.Advance(st, 20000, () => { throw new Exception(); }, () => {}, ms => Task.FromResult(true)).Result, "Esc");
+            }
+
+            var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+            Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, "fr.json");
+            try
+            {
+                var fr = new CultureInfo("fr-FR");
+                L.Load("auto", new CultureInfo("ru-RU"), dir);
+                Check(L.Code == "en" && L.T("Language") == "Language", "English without installed packs");
+                Check(L.NeedsDownload("de") && L.NeedsDownload("ru") && !L.NeedsDownload("en"), "Offline catalog");
+                float scale = Ui.F;
+                foreach (float factor in new[] { 1f, 1.35f, 1.5f })
+                {
+                    Ui.F = factor;
+                    using (var picker = new LanguagePicker("auto"))
+                    using (var popup = picker.CreatePopup())
+                    {
+                        popup.PerformLayout();
+                        popup.Size = popup.GetPreferredSize(Size.Empty);
+                        using (var frame = new Bitmap(popup.Width, popup.Height))
+                        {
+                            popup.DrawToBitmap(frame, popup.ClientRectangle);
+                            Check(frame.GetPixel(frame.Width / 2, popup.Items[0].Bounds.Top + Ui.S(16)).ToArgb() == Ui.Well.ToArgb()
+                                && frame.GetPixel(frame.Width / 2, popup.Items[1].Bounds.Top + Ui.S(16)).ToArgb() == Segmented.Track.ToArgb(),
+                                "Language menu matches channel colors at " + factor);
+                            int radius = (Ui.S(Ui.ControlRadius) + 1) / 2;
+                            bool continuous = popup.Region == null;
+                            for (int corner = 0; corner < 4; corner++)
+                            for (int y = 0; y <= radius; y++)
+                            {
+                                int peak = 0;
+                                for (int x = 0; x <= radius; x++)
+                                    peak = Math.Max(peak, frame.GetPixel((corner & 1) == 0 ? x : frame.Width - 1 - x,
+                                        (corner & 2) == 0 ? y : frame.Height - 1 - y).R);
+                                continuous &= peak > Ui.Card.R + 8;
+                            }
+                            Check(continuous, "Continuous language menu corners at " + factor);
+                        }
+                        Check(!popup.DropShadowEnabled && popup.Width == picker.Width && popup.Items.Count == L.Names.Count &&
+                            popup.Items[0].Width == picker.Width && popup.Items[0].Height == Ui.S(32),
+                            "Language menu layout at " + factor);
+                    }
+                }
+                Ui.F = scale;
+                Func<string, Stream> local = tag => File.OpenRead(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "languages", tag + ".json"));
+                if (Environment.GetEnvironmentVariable("GLINT_CHECK_POPUP") == "1") DownloadFeedback(dir, local);
+                using (var original = local("en"))
+                {
+                    var keys = LanguagePacks.Read(original);
+                    foreach (var tag in new[] { "de", "ru" })
+                    using (var pack = local(tag))
+                    {
+                        var translations = LanguagePacks.Read(pack);
+                        Check(translations.Count == keys.Count && System.Linq.Enumerable.All(keys.Keys, translations.ContainsKey),
+                            "Complete language pack: " + tag);
+                    }
+                }
+                LanguagePacks.Install("ru", dir, local);
+                Check(!File.Exists(Path.Combine(dir, "de.json")), "Only selected pack installed");
+                L.Load("auto", new CultureInfo("ru-RU"), dir);
+                Check(L.T("Language") == "Язык" && !L.NeedsDownload("ru"), "Offline Russian");
+                try { LanguagePacks.Install("ru", dir, tag => new MemoryStream(new byte[524289])); throw new Exception("Size limit"); }
+                catch (InvalidDataException) { }
+                try { LanguagePacks.Install("ru", dir, tag => new MemoryStream(new byte[] { 123 })); throw new Exception("Malformed download"); }
+                catch (InvalidDataException) { }
+                L.Load("ru", fr, dir);
+                Check(L.T("Language") == "Язык", "Failed download preserves installed pack");
+                try { LanguagePacks.Install("../de", dir, local); throw new Exception("Bad tag accepted"); }
+                catch (ArgumentException) { }
+                LanguagePacks.Install("de", dir, local);
+                L.Load("de", fr, dir);
+                Check(L.T("Images") == "Bilder" && string.Format(L.T("OCR error: {0}"), 17) == "OCR-Fehler: 17",
+                    "Localized image dialog and OCR error");
+                Check(L.T("Language") == "Sprache" && Settings.Pretty("Ctrl+Shift+D2") == "Strg+Umschalt+2", "Downloaded German");
+                File.WriteAllText(file, "{\"Language\":\"Langue\",\"Removed from “{0}”\":\"{999}\"}");
+                L.Load("auto", fr, dir);
+                Check(L.T("Language") == "Langue" && L.T("General") == "General", "Parent language and missing keys");
+                Check(L.T("Removed from “{0}”") == "Removed from “{0}”", "Invalid format tokens");
+                var page = new SettingsPage("Scrolling", new Size(480, 300));
+                using (var viewport = new SettingsViewport(page))
+                {
+                    viewport.Size = page.Size;
+                    for (int i = 0; i < 20; i++) page.AddRow("Row");
+                    viewport.CreateControl();
+                    viewport.Fit();
+                    var bar = viewport.Controls[0];
+                    Check(bar.Visible && page.Width == viewport.Width && bar.Left >= page.Width - Ui.S(Ui.Pad) && bar.Right < page.Width, "Scrollbar stays inside padding");
+                    using (var pixels = new Bitmap(bar.Width, bar.Height))
+                    {
+                        bar.DrawToBitmap(pixels, bar.ClientRectangle);
+                        Check(pixels.GetPixel(0, 20).ToArgb() == Ui.Bg.ToArgb() &&
+                            pixels.GetPixel(bar.Width / 2, 20).ToArgb() == Ui.Well.ToArgb(), "Scrollbar colors");
+                    }
+                    var scroll = (ScrollableControl)page.Parent;
+                    scroll.AutoScrollPosition = new Point(0, 120);
+                    Check(page.Top == -120 && !scroll.HorizontalScroll.Visible, "Vertical scrolling");
+                    viewport.Height = page.Height + 50;
+                    viewport.Fit();
+                    Check(!bar.Visible && page.Top == 0 && page.Width == viewport.Width, "Scrollbar hides after resizing");
+                }
+                SettingsForm.NoSave = true;
+                using (var form = new SettingsForm())
+                {
+                    form.StartPosition = FormStartPosition.Manual;
+                    form.Location = new Point(-10000, -10000);
+                    form.Show();
+                    var previous = (SettingsViewport)form.Controls[0];
+                    bool gap = false;
+                    previous.VisibleChanged += delegate
+                    {
+                        if (!previous.Visible && !form.Controls[0].Visible) gap = true;
+                    };
+                    foreach (int index in new[] { 1, 7, 2, 0, 8, 3 })
+                    {
+                        form.SelectPage(index);
+                        form.Update();
+                        int visible = 0;
+                        foreach (Control host in form.Controls) if (host.Visible) visible++;
+                        if (visible != 1 || !form.Controls[0].Visible) throw new Exception("Settings page visibility");
+                    }
+                    Check(!gap && !previous.Visible, "Settings switch without an empty viewport");
+                    L.Load("ru", fr, dir);
+                    form.Relocalize();
+                    Check(form.Text == "Настройки Glint", "Rebuild settings in Russian");
+                }
+                File.WriteAllText(file, "{bad");
+                L.Load("fr", fr, dir);
+                Check(L.T("Language") == "Language", "Malformed pack");
+                L.Load("de", fr, dir);
+                Check(L.T("Language") == "Sprache", "Explicit language");
+            }
+            finally
+            {
+                File.Delete(file);
+                File.Delete(Path.Combine(dir, "de.json"));
+                File.Delete(Path.Combine(dir, "ru.json"));
+                Directory.Delete(dir);
+            }
+        }
+    }
+}
