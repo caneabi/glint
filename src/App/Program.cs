@@ -34,6 +34,7 @@ namespace Glint
             if (args.Length == 2 && args[0] == "--brand") { SelfTest.Brand(args[1]); return; }
             if (args.Length == 2 && args[0] == "--upload-test") { SelfTest.UploadTest(args[1]); return; }
             if (args.Length == 2 && args[0] == "--menu-shot") { SelfTest.MenuShot(args[1]); return; }
+            if (args.Length == 2 && args[0] == "--readme") { SelfTest.Readme(args[1]); return; }
 #endif
             if (args.Length == 1 && args[0] == "--uninstall") { Installer.Uninstall(); return; }
             if (Settings.Current.SetupDone && !Installer.RunningInstalled && Installer.CurrentIsNewer()) { Installer.ApplyUpdate(); return; }

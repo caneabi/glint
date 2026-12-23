@@ -68,14 +68,12 @@ namespace Glint
             clock.Restart();
         }
 
-        // Shrinks away where it was dropped.
         public void Drop(Action finished)
         {
             var r = current; r.Inflate(-r.Width * .2f, -r.Height * .2f);
             End(r, 0, finished);
         }
 
-        // Flies back to where the drag started.
         public void Cancel(Rectangle home, Action finished) { End(home, 255, finished); }
 
         void Present()

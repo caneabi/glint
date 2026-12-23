@@ -77,7 +77,6 @@ namespace Glint
         }
     }
 
-    // Full request builder for the custom target.
     class CustomDestinationForm : ResizableForm
     {
         const int Margin0 = Ui.Pad, Gap = 20, BarH = 82;
@@ -95,10 +94,17 @@ namespace Glint
         bool statusBad;
 
         public bool Testing { get; private set; }
+#if SELFTEST
         public string Status { get { return status; } }
+#endif
+#if SELFTEST
         public void TestStart() { RunTest(); }
+#endif
+
         public void ShowNotice(string text) { status = text; Invalidate(); }
+#if SELFTEST
         public void TestSave() { Apply(target); DialogResult = DialogResult.OK; Close(); }
+#endif
 
         public CustomDestinationForm(Destination d)
         {
@@ -181,7 +187,6 @@ namespace Glint
             Label(L.T("Method"), L0, 106); method.Location = new Point(Ui.S(L0), Ui.S(124));
             Label(L.T("Request URL"), L0 + 292, 106); Put(url, L0 + 292, 124, full - 292);
 
-            // bottom up: buttons, status, response templates, variables
             float buttons = H - 54, templates = buttons - 28 - 104, chipTop = templates - 62;
             float top = 158, tables = chipTop - top - 12, half = (tables - 22 - 8) / 2;
 

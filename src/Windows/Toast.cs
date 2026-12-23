@@ -71,7 +71,6 @@ namespace Glint
         }
         static void Present(string text, int ms, bool error, Action click = null)
         {
-            // Settings and its dialogs show notifications inside the window.
             var host = Form.ActiveForm as ResizableForm;
             if (host != null) { host.ShowBanner(text, ms, error, click); return; }
             if (current != null && !current.IsDisposed) current.Close();

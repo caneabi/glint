@@ -64,7 +64,6 @@ namespace Glint
             }
             int extra = d.Type == "zipline" ? 5 : d.Type == "r2" || d.Type == "discord" ? 0 : 1;
             FitModal();
-            // Rows scroll, the buttons stay put.
             footer = new PassPanel { Dock = DockStyle.Bottom, Height = Ui.S(FooterH), Width = ClientSize.Width };
             var body = new PassPanel { Dock = DockStyle.Fill, AutoScroll = true };
             page = new SettingsPage(d.TypeName, ClientSize) { Location = Point.Empty };
@@ -177,11 +176,15 @@ namespace Glint
             d.AllowHttp = allowHttp != null && allowHttp.On ? "1" : "";
         }
 
+#if SELFTEST
         public string Status { get { return status; } }
+#endif
         public bool Testing { get; private set; }
+#if SELFTEST
         public void TestFill(string field, string value) { inputs[field].Value = value; }
         public void TestStart() { RunTest(); }
         public void TestSave() { Apply(target); DialogResult = DialogResult.OK; Close(); }
+#endif
 
         async void RunTest()
         {

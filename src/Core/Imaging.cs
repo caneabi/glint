@@ -91,7 +91,6 @@ namespace Glint
             catch (Exception ex) when (ex is IOException || ex is OutOfMemoryException || ex is UnauthorizedAccessException) { Log.Error("Wallpaper", ex); return null; }
         }
 
-        // Puts a captured window on a background, with a soft shadow.
         public static Bitmap Decorate(Bitmap win, Rectangle screenRect, int radius, string mode, string colorHex, float dpiScale)
         {
             int margin = (int)Math.Round(44 * dpiScale);

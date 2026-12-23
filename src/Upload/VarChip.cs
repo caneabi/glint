@@ -4,7 +4,6 @@ using System.Windows.Forms;
 
 namespace Glint
 {
-    // Click copies the variable.
     class VarChip : UiControl
     {
         static readonly Font Mono = new Font("Consolas", 11.5f, GraphicsUnit.Pixel);
@@ -43,7 +42,6 @@ namespace Glint
         protected override void Dispose(bool d) { if (d) reset.Dispose(); base.Dispose(d); }
     }
 
-    // Color preview, opens the picker.
     class ColorSwatch : UiControl
     {
         public Func<Color> Current;

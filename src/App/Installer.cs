@@ -22,7 +22,6 @@ namespace Glint
         const string RunValue = "Glint";
         public const string MutexName = "Local\\Glint.SingleInstance.v1";
 
-        // True when this exe is a newer build than the installed one.
         public static bool CurrentIsNewer()
         {
             if (!IsInstalled) return false;
@@ -37,7 +36,6 @@ namespace Glint
             return commit != "" && (parts.Length < 2 || !parts[1].StartsWith(commit, StringComparison.OrdinalIgnoreCase));
         }
 
-        // Asks a running Glint to quit and waits until it's gone.
         static void StopRunning()
         {
             System.Threading.EventWaitHandle quit;

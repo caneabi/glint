@@ -10,7 +10,9 @@ namespace Glint
     {
         public enum Kind { Screenshot, Upload, Copy, Pick }
         const int Rate = 44100;
-        public static bool Muted; // test hook
+#if SELFTEST
+        public static bool Muted;
+#endif
         static readonly Dictionary<Kind, SoundPlayer> Players = new Dictionary<Kind, SoundPlayer>();
 
         static void Tone(List<short> o, double start, double freq, double length, double volume)
@@ -39,7 +41,6 @@ namespace Glint
             }
         }
 
-        // A short rising sweep, like sipping the color up.
         static void Sweep(List<short> o, double start, double from, double to, double length, double volume)
         {
             int at = (int)(start * Rate), n = (int)(length * Rate);
@@ -101,7 +102,9 @@ namespace Glint
 
         public static void Preview(Kind kind)
         {
+#if SELFTEST
             if (Muted) return;
+#endif
             try
             {
                 SoundPlayer p;

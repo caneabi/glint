@@ -33,7 +33,6 @@ namespace Glint
         }
     }
 
-    // The variables both file names can use.
     class FileNameVars : Panel
     {
         readonly List<VarChip> chips = new List<VarChip>();

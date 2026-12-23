@@ -254,7 +254,9 @@ namespace Glint
             g.CompositingMode = CompositingMode.SourceOver;
         }
 
+#if SELFTEST
         public void TestFrame(Graphics g) { dragging = true; Recompose(); PaintAll(g); dragging = false; }
+#endif
 
         Bitmap IImageSource.CurrentImage() { return Export(); }
 
@@ -801,6 +803,7 @@ namespace Glint
                 catch (Exception ex) { Log.Error("Paste from " + f, ex); Note(L.T("Not a valid image file"), 4000); }
         }
 
+#if SELFTEST
         public Tool CurrentTool { get { return tool; } }
         public Obj Selected { get { return sel; } }
         public void TestDrag(Tool t, PointF from, PointF to)
@@ -828,5 +831,7 @@ namespace Glint
 
         public void SetBackdrop(int i) { backdrop = i; backdropColor = null; Recompose(); }
         public void SetFitSize(Size s) { ClientSize = s; }
+#endif
+
     }
 }

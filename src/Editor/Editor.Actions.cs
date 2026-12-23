@@ -9,7 +9,6 @@ using System.Windows.Forms;
 
 namespace Glint
 {
-    // What the buttons and shortcuts do with the image.
     public partial class Editor
     {
         async void RunOcr()
@@ -157,7 +156,6 @@ namespace Glint
             return sub;
         }
 
-        // Right click on the canvas: object actions, or the image actions on empty space.
         void CanvasMenu(Point at)
         {
             var screen = PointToScreen(at);

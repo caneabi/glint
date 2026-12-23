@@ -20,10 +20,8 @@ namespace Glint
             SetStyle(ControlStyles.ResizeRedraw, true);
         }
 
-        public int RowCount { get { return rows.Count; } }
         public int ContentHeight { get { return Ui.S(CardY + rows.Sum(r => r.H + r.Gap) + 16); } }
 
-        // The next row starts a new card.
         public void BeginGroup() { nextGap = GroupGap; }
         const int GroupGap = 14;
         int nextGap;
@@ -39,7 +37,6 @@ namespace Glint
 
         public void AddRow(string label, params Control[] right) { Add(label, null, right); }
 
-        // A label with a full-width control below it.
         public void AddBlock(string label, Control block, int height)
         {
             Take(new Row { Label = label, Right = new Control[0], Block = block, H = height });

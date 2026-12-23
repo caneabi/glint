@@ -22,7 +22,9 @@ namespace Glint
         readonly PinBar bar;
         readonly Timer hoverTimer;
         string tip, tipKey;
-        public bool KeepBar; // test hook
+#if SELFTEST
+        public bool KeepBar;
+#endif
 
         public PinWindow(Bitmap b)
         {
@@ -56,7 +58,10 @@ namespace Glint
         void SyncBar()
         {
             var c = Cursor.Position;
-            bool show = KeepBar || (Visible && (Bounds.Contains(c) || (bar.Visible && bar.Bounds.Contains(c))));
+            bool show = Visible && (Bounds.Contains(c) || (bar.Visible && bar.Bounds.Contains(c)));
+#if SELFTEST
+            show |= KeepBar;
+#endif
             if (show && !bar.Visible) { bar.Location = BarPos; bar.Show(this); }
             else if (!show && bar.Visible) { bar.Hide(); SetTip(null, null); }
         }

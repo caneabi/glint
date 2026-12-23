@@ -9,7 +9,6 @@ using System.Windows.Forms;
 
 namespace Glint
 {
-    // Top bar: buttons, layout, painting and the result effects.
     public partial class Editor
     {
         void SetWinHover(int v) { if (winHover != v) { winHover = v; Invalidate(new Rectangle(minR.X, 0, 138, BarH)); } }
@@ -70,7 +69,6 @@ namespace Glint
 
         int EffectStrength { get { return (int)Math.Round(sel != null && (sel.Kind == Kind.Blur || sel.Kind == Kind.Pixelate) ? sel.Width : width); } }
 
-        // Two halves, the active one lit, like the segmented controls in the settings.
         void DrawMode(Graphics g, Rectangle r, Font f, StringFormat sf)
         {
             bool pixel = AttrKind == Kind.Pixelate;
@@ -159,7 +157,6 @@ namespace Glint
             attrPanel = Rectangle.Empty;
             if (AttrVisible)
             {
-                // Only the options that change something for this kind.
                 var k = AttrKind;
                 bool colorOn = k != Kind.Blur && k != Kind.Pixelate && k != Kind.Erase && k != Kind.Image;
                 bool widthOn = k != Kind.Text && k != Kind.Blur && k != Kind.Pixelate && k != Kind.Erase && k != Kind.Image && k != Kind.Spotlight;
@@ -189,7 +186,6 @@ namespace Glint
                 }
             }
 
-            // Backdrop choices, laid out like the color dots.
             backdropBtns.Clear();
             backdropPanel = Rectangle.Empty;
             if (backdropOpen)

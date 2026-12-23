@@ -7,7 +7,6 @@ using System.Web.Script.Serialization;
 
 namespace Glint
 {
-    // Reads ShareX custom uploader files (.sxcu).
     static class ShareXImport
     {
         const long MaxFile = 1024 * 1024;

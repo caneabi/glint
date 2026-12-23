@@ -20,7 +20,6 @@ namespace Glint
         readonly List<string> actions = new List<string>();
         public readonly HashSet<string> Failed = new HashSet<string>(); // actions whose hotkey Windows refused
 
-        // True when another app or Windows already uses the combination.
         public bool IsTaken(string combo)
         {
             Keys k;
@@ -216,7 +215,6 @@ namespace Glint
             if (failed.Count > 0) Toast.Error(L.T("Hotkey already in use"), "Hotkeys not registered: " + string.Join(", ", failed), null);
         }
 
-        // Upload the focused image, otherwise ask for an area.
         void UploadTo(Destination d)
         {
             if (d == null) { Toast.Error(L.T("No upload target set up"), "No upload destination", null); return; }
@@ -288,8 +286,7 @@ namespace Glint
             t.Start();
         }
 
-        // Takes ownership of the bitmap.
-        // Returns what was recognized and copied, empty when nothing was found.
+        // The editor and the preview each dispose their own bitmap.
         public static async Task<string> OcrCopy(Bitmap b)
         {
             string text = await Ocr.Recognize(b);

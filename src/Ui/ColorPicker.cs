@@ -126,8 +126,6 @@ namespace Glint
         protected override void OnMouseMove(MouseEventArgs e) { if (drag != 0) Update(new PointF(e.X / Ui.F, e.Y / Ui.F)); }
         protected override void OnMouseUp(MouseEventArgs e) { drag = 0; }
 
-        public void RenderTo(Graphics g) { Paint2(g); }
-
         void Paint2(Graphics g)
         {
             Ui.Prepare(g);

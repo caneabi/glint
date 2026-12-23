@@ -19,7 +19,9 @@ namespace Glint
         string value;
         bool recording;
         public Action Recorded;
+#if SELFTEST
         public bool IsRecording { get { return recording; } }
+#endif
         public bool Taken; // another app or Windows holds this combination
         bool clearDown, clearHot;
 
@@ -53,12 +55,12 @@ namespace Glint
         {
             if (recording && Tray.Instance != null) Tray.Instance.RegisterAll();
             recording = false;
-            if (KeyHook.Recorder == (Action<Keys>)Capture) KeyHook.Recorder = null;
+            if (KeyHook.Recorder == (Action<Keys>)RecordKey) KeyHook.Recorder = null;
             BackColor = Idle;
             Text = Settings.Pretty(value);
         }
 
-        void Capture(Keys k)
+        void RecordKey(Keys k)
         {
             value = Settings.KeyName(k);
             Stop();
@@ -91,7 +93,7 @@ namespace Glint
             recording = true;
             var form = FindForm();
             if (form != null) form.ActiveControl = this;
-            KeyHook.Recorder = Capture;
+            KeyHook.Recorder = RecordKey;
             BackColor = Active;
             Text = L.T("Press a key…");
             Focus();
@@ -120,14 +122,14 @@ namespace Glint
                 Text = Settings.Pretty(Settings.KeyName(k & Keys.Modifiers).TrimEnd('e', 'N', 'o', 'n').TrimEnd('+')) + " + …";
                 return true;
             }
-            Capture(k);
+            RecordKey(k);
             return true;
         }
 
         protected override void OnKeyUp(KeyEventArgs e)
         {
             // Fallback without the hook, Print Screen only reports key up.
-            if (recording && e.KeyCode == Keys.PrintScreen) { Capture(e.KeyData); return; }
+            if (recording && e.KeyCode == Keys.PrintScreen) { RecordKey(e.KeyData); return; }
             base.OnKeyUp(e);
         }
 

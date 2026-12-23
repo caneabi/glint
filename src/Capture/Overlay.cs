@@ -28,7 +28,6 @@ namespace Glint
         Rectangle lastLoupe, lastHint, lastHighlight;
         Point lastCur;
         const int Cells = 15, Cell = 8, Loupe = Cells * Cell, InfoH = 30;
-        // live mode
         IntPtr dib, memDc, oldBmp, bits;
         Bitmap buffer;
 
@@ -151,7 +150,6 @@ namespace Glint
         static readonly Bitmap Measure = new Bitmap(1, 1);
         const int HintH = 34, HintPad = 10, CapH = 20, CapGap = 6, ItemGap = 14;
 
-        // Key, label, whether it's switched on.
         List<Tuple<string, string, bool>> HintItems()
         {
             if (measure) return new List<Tuple<string, string, bool>> {
@@ -394,7 +392,6 @@ namespace Glint
             else ColorPanel.Open(c); // plays the sound as it appears
         }
 
-        // Round magnifier that replaces the cursor while picking.
         void DrawPickLoupe(Graphics g)
         {
             int cells = PickD / PickCell;
@@ -433,7 +430,6 @@ namespace Glint
                 g.DrawRectangle(Pens.White, center);
                 g.Restore(st);
             }
-            // The ring shows the color under the center pixel.
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var p = new Pen(c, 7)) g.DrawEllipse(p, Rectangle.Inflate(circle, -3, -3));
             using (var p = new Pen(Color.FromArgb(90, 0, 0, 0))) g.DrawEllipse(p, circle);
@@ -496,7 +492,6 @@ namespace Glint
             using (var p = new Pen(Color.FromArgb(70, 255, 255, 255))) g.DrawEllipse(p, r.X + 9, dest.Bottom + 9, 12, 12);
             g.SmoothingMode = SmoothingMode.None;
             using (var f = new Font("Segoe UI", 9f)) g.DrawString(Colors.Hex(c), f, Brushes.White, r.X + 26, dest.Bottom + 6);
-            // Screen coordinates, handy for bug reports and CSS.
             using (var f = new Font("Segoe UI", 7.5f))
             using (var b = new SolidBrush(Color.FromArgb(150, 150, 156)))
             using (var sf = new StringFormat { Alignment = StringAlignment.Far })
@@ -513,7 +508,6 @@ namespace Glint
             using (var left = new StringFormat { LineAlignment = StringAlignment.Center })
                 foreach (var i in HintItems())
                 {
-                    // Lit keycaps show what's switched on.
                     float cw = g.MeasureString(i.Item1, KeyFont).Width + 10;
                     var cap = new RectangleF(x, capY, cw, CapH);
                     using (var path = Renderer.Round(cap, Ui.SmallRadius)) using (var b = new SolidBrush(i.Item3 ? Accent : Color.FromArgb(68, 68, 74))) g.FillPath(b, path);
@@ -724,6 +718,7 @@ namespace Glint
             return base.ProcessCmdKey(ref m, k);
         }
 
+#if SELFTEST
         public void TestScene(Graphics g, Point from, Point to, Rectangle clip)
         {
             start = from; cur = to; dragging = true;
@@ -750,6 +745,7 @@ namespace Glint
             OnMouseMove(new MouseEventArgs(MouseButtons.Left, 0, b.X, b.Y, 0));
             OnMouseUp(new MouseEventArgs(MouseButtons.Left, 1, b.X, b.Y, 0));
         }
+#endif
 
         protected override void Dispose(bool d)
         {

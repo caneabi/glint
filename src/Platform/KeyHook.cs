@@ -25,6 +25,7 @@ namespace Glint
         static int swallowedKey;
         public static Func<Keys, Action> Intercept;
 
+#if SELFTEST
         // Printable without modifiers, so it could be typing.
         public static bool IsTextKey(Keys k)
         {
@@ -32,6 +33,7 @@ namespace Glint
             var c = k & Keys.KeyCode;
             return (c >= Keys.A && c <= Keys.Z) || (c >= Keys.D0 && c <= Keys.D9) || (c >= Keys.NumPad0 && c <= Keys.Divide) || c == Keys.Space || (c >= Keys.OemSemicolon && c <= Keys.Oem102);
         }
+#endif
 
         static IntPtr Other(int vk, IntPtr w)
         {

@@ -15,7 +15,9 @@ namespace Glint
 {
     class SettingsForm : ResizableForm
     {
-        public static bool NoSave; // test hook
+#if SELFTEST || CHECKS
+        public static bool NoSave;
+#endif
         const int SideW = 200, TopH = 36;
         static readonly string[] PageIcons = { "sun", "crop", "keyboard", "image", "volume-2", "download", "cloud-upload", "droplet", "info" };
         string[] PageNames;
@@ -36,7 +38,10 @@ namespace Glint
             FormClosing += delegate
             {
                 StoreKeys();
-                if (!NoSave) Settings.Current.Save();
+#if SELFTEST || CHECKS
+                if (NoSave) return;
+#endif
+                Settings.Current.Save();
             };
         }
 
@@ -48,7 +53,6 @@ namespace Glint
             foreach (var b in panelBoxes) s.PanelKeys[b.Key] = b.Value.Value;
         }
 
-        // Rebuilds every page in the current language, the window stays open.
         public void Relocalize()
         {
             StoreKeys();
@@ -373,7 +377,6 @@ namespace Glint
             return closeRect.Contains(l);
         }
 
-        // The last page sits at the bottom of the sidebar like a footer.
         bool IsFooter(int i) { return i == PageNames.Length - 1; }
         Rectangle ItemRect(int i)
         {

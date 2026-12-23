@@ -12,7 +12,9 @@ namespace Glint
     abstract class Glass : Form
     {
         protected const int S = 16; // shadow margin
-        public static bool TestVisible; // test hook
+#if SELFTEST
+        public static bool TestVisible;
+#endif
         protected byte Alpha = 255; // whole window, for fade animations
         // Windows 11 rounds normal windows by 8 px, the glass windows match that (as a diameter).
         protected float WindowDiameter { get { return 16f * DeviceDpi / 96f; } }
@@ -78,7 +80,6 @@ namespace Glint
             using (var p = Renderer.Round(line, diameter - 1)) using (var pen = new Pen(Color.FromArgb(40, 255, 255, 255))) g.DrawPath(pen, p);
         }
 
-        // True when the content behind the window changed.
         bool GrabBackdrop()
         {
             needBackdrop = false;
@@ -111,10 +112,15 @@ namespace Glint
 
         public void BlurTick()
         {
-            if (!IsHandleCreated || !Visible || TestVisible || !Blur) return;
+#if SELFTEST
+            if (TestVisible) return;
+#endif
+            if (!IsHandleCreated || !Visible || !Blur) return;
             if (GrabBackdrop()) Present();
         }
+#if SELFTEST
         public Color BackdropCenter { get { return backdrop == null ? Color.Empty : backdrop.GetPixel(backdrop.Width / 2, backdrop.Height / 2); } }
+#endif
 
         void Present()
         {
@@ -259,7 +265,14 @@ namespace Glint
 
         public void RefreshBackdrop() { needBackdrop = true; Present(); }
 
-        // Test hook: ms for grabbing the backdrop and for presenting, each.
+#if SELFTEST
+        public void TestBackdrop(Bitmap b)
+        {
+            if (backdrop != null) backdrop.Dispose();
+            backdrop = new Bitmap(Math.Max(1, b.Width / 12), Math.Max(1, b.Height / 12), PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(backdrop)) { g.InterpolationMode = InterpolationMode.HighQualityBilinear; g.DrawImage(b, 0, 0, backdrop.Width, backdrop.Height); }
+        }
+
         public double[] TestCost(int n)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -269,8 +282,8 @@ namespace Glint
             for (int i = 0; i < n; i++) Present();
             return new[] { grab, sw.Elapsed.TotalMilliseconds / n };
         }
+#endif
 
-        // After the blur setting changed.
         public static void ApplyBlurSetting()
         {
             foreach (var w in Live.ToArray())

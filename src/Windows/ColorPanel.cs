@@ -7,7 +7,6 @@ using System.Windows.Forms;
 
 namespace Glint
 {
-    // Picked colors: two slots with their contrast, every format to copy, recent history.
     class ColorPanel : Glass
     {
         const int W = 320, H0 = 478, PaletteH = 62, Pad = 20, HistoryMax = 12;
@@ -56,7 +55,6 @@ namespace Glint
             instance.Activate();
         }
 
-        // Fades in and slides up a little, the swatches pop in after it.
         const int AppearMs = 220, PopMs = 320, Slide = 14;
         readonly Timer anim = new Timer { Interval = 15 };
         readonly System.Diagnostics.Stopwatch[] popClock = { new System.Diagnostics.Stopwatch(), new System.Diagnostics.Stopwatch() };
@@ -99,7 +97,6 @@ namespace Glint
         {
             var c = popClock[slot];
             if (!c.IsRunning) return 1;
-            // The second swatch follows a moment later.
             float t = Math.Max(0, Math.Min(1, (c.ElapsedMilliseconds - (appearClock.IsRunning ? slot * 70 : 0)) / (float)PopMs));
             return .86f + .14f * Back(t);
         }
