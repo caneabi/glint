@@ -110,7 +110,7 @@ namespace Glint
             bannerTimer.Start();
         }
 
-        void HideBanner()
+        internal void HideBanner()
         {
             if (bannerTimer != null) { bannerTimer.Dispose(); bannerTimer = null; }
             if (banner != null) { var b = banner; banner = null; Controls.Remove(b); b.Dispose(); }

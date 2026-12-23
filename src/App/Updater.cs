@@ -172,10 +172,15 @@ namespace Glint
                 if (!Installer.RunningInstalled) { Process.Start(info.Url); return; }
                 Toast.Show(L.T("Downloading update…"), 30000);
                 var bytes = await Task.Run(() => Download(info));
-                Toast.Show(L.T("Download complete"), 1500);
-                if (Settings.Current.UpdateChannel != channel ||
-                    MessageBox.Show(Form.ActiveForm, string.Format(L.T("Install {0} and restart Glint? Save your work first."), info.Label),
-                        "Glint", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                Toast.Dismiss();
+                if (Settings.Current.UpdateChannel != channel) return;
+                var owner = Form.ActiveForm;
+                if (owner == null) Ui.Refresh();
+                using (var dialog = new UpdateDialog(info.Label))
+                {
+                    if (owner == null) dialog.StartPosition = FormStartPosition.CenterScreen;
+                    if (dialog.ShowDialog(owner) != DialogResult.OK) return;
+                }
                 if (Settings.Current.UpdateChannel != channel) return;
                 Application.OpenForms.OfType<SettingsForm>().FirstOrDefault()?.Close();
                 Settings.Current.Save();
