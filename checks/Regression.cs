@@ -41,6 +41,70 @@ namespace Glint
             return b;
         }
 
+        static Bitmap SidebarFrame(int offset, int tick)
+        {
+            var b = Frame(offset);
+            using (var g = Graphics.FromImage(b))
+            using (var brush = new SolidBrush(Row(tick)))
+                g.FillRectangle(brush, 10, 0, 19, b.Height);
+            return b;
+        }
+
+        static void StickyPanels()
+        {
+            using (var st = new Stitcher())
+            {
+                for (int i = 0; i < 5; i++)
+                {
+                    var frame = Frame(i * 120);
+                    using (var g = Graphics.FromImage(frame))
+                    {
+                        g.FillRectangle(Brushes.White, 0, 0, 24, 400);
+                        g.FillRectangle(Brushes.Black, 76, 0, 24, 400);
+                        for (int y = 10; y < 400; y += 6)
+                        using (var pen = new Pen(Row(y)))
+                        {
+                            g.DrawLine(pen, 1, y + (i == 0 ? 30 : 0), 22, y + (i == 0 ? 30 : 0));
+                            g.DrawLine(pen, 77, y, 98, y);
+                        }
+                    }
+                    if (!st.Add(frame)) throw new Exception("Sticky panels " + i);
+                }
+                using (var image = st.Result())
+                {
+                    for (int y = 0; y < image.Height; y++)
+                    {
+                        int left = y - 30;
+                        var a = left >= 10 && left < 400 && (left - 10) % 6 == 0 ? Row(left) : Color.White;
+                        var b = y >= 10 && y < 400 && (y - 10) % 6 == 0 ? Row(y) : Color.Black;
+                        if (image.GetPixel(10, y).ToArgb() != a.ToArgb() || image.GetPixel(90, y).ToArgb() != b.ToArgb())
+                            throw new Exception("Panel row " + y);
+                        if (y >= 40 && y < image.Height - 30 && image.GetPixel(24, y).ToArgb() != Row(y - 40).ToArgb())
+                            throw new Exception("Content clipped at " + y);
+                    }
+                    Check(image.Height == 880, "Fixed and sticky panels appear once on both sides");
+                }
+            }
+        }
+
+        static void DynamicPage()
+        {
+            using (var st = new Stitcher())
+            {
+                st.Add(SidebarFrame(0, 0));
+                for (int i = 1; i <= 126; i++)
+                    if (!st.Add(SidebarFrame(i * 120, i))) throw new Exception("Changing sidebar at frame " + i);
+                Check(st.Add(SidebarFrame(15129, 127)), "Nine-pixel final scroll with a changing sidebar");
+                Check(st.TryAdd(SidebarFrame(15129, 128)) == Stitcher.Match.Unchanged, "Sidebar keeps changing at the bottom");
+                using (var result = st.Result())
+                {
+                    Check(result.Height == 15529, "Full page with changing sidebar");
+                    for (int y = 40; y < result.Height - 30; y++)
+                        if (result.GetPixel(50, y).ToArgb() != Row(y - 40).ToArgb()) throw new Exception("Sidebar seam " + y);
+                }
+            }
+        }
+
         static void TextPage()
         {
             using (var page = new Bitmap(600, 3000))
@@ -63,6 +127,22 @@ namespace Glint
                         for (int x = 70; x < 280; x += 3)
                             if (res.GetPixel(x, y + 40) != page.GetPixel(x, y)) throw new Exception("Text seam " + y);
                     Console.WriteLine("PASS text rows and whitespace");
+                }
+                using (var results = new Stitcher())
+                {
+                    for (int i = 0; i <= 20; i++)
+                    {
+                        var frame = TextFrame(page, i * 120);
+                        using (var g = Graphics.FromImage(frame))
+                        using (var hover = new SolidBrush(Color.FromArgb(32, Color.Blue)))
+                        {
+                            g.FillRectangle(hover, 60, 170, 480, 52);
+                            g.FillRectangle(i % 2 == 0 ? Brushes.Red : Brushes.Blue, 480, 0, 40, 400);
+                        }
+                        if (!results.Add(frame) || results.Height != 400 + i * 120)
+                            throw new Exception("Highlighted search result " + i + " at " + results.Height);
+                    }
+                    Console.WriteLine("PASS search results with a hover highlight and changing sidebar");
                 }
             }
         }
@@ -199,6 +279,8 @@ namespace Glint
                 Check(IconData.Paths.Count > 0, "Embedded icon paths render");
             }
             TextPage();
+            DynamicPage();
+            StickyPanels();
             using (var st = new Stitcher())
             {
                 st.Add(Frame(0));

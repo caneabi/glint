@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.1 · 2026-12-23
+
+### More reliable scrolling captures
+
+Glint now compares several parts of the page to work out how far it scrolled. This helps prevent early stops and missing rows when a sidebar changes or a search result lights up under the pointer. Fixed sidebars can now appear just once in the finished screenshot.
+
+We tested this on GitHub search results in Firefox, including a 14,514-pixel capture. [Issue #4](https://github.com/caneabi/glint/issues/4)
+
+### Windows download
+
+This build is signed with a self-signed certificate named **Glint Local Development** and timestamped by DigiCert. Windows may still show an unknown publisher warning. You can check the download against `Glint.exe.sha256`. No certificate installation is required.
+
 ## 1.3.0 · 2026-12-23
 
 ### Three ways to capture an area

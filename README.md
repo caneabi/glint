@@ -57,7 +57,7 @@ Press <kbd>Print Screen</kbd> and drag to capture an area. Copy it straight to t
 ## Installation
 
 1. Download `Glint.exe` from the [latest stable release](https://github.com/caneabi/glint/releases/latest).
-2. Run it from any folder or choose to install it on first launch. The executable is unsigned, so Windows SmartScreen may show a warning.
+2. Run it from any folder or choose to install it on first launch. Windows may show a SmartScreen warning. See the release notes for signing details and verify the download using the supplied SHA-256 checksum.
 3. Open **Settings → General** to choose your language and update channel.
 4. Optionally, assign **Area → Clipboard** and **Area → Editor** in **Settings → Shortcuts** to bypass your usual capture setting for a single screenshot.
 
