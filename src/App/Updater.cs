@@ -215,6 +215,7 @@ namespace Glint
             string channel = Settings.Current.UpdateChannel;
             try
             {
+                if (manual) Toast.Show(L.T("Checking for updates…"), 3000);
                 var info = await Task.Run(() => Fetch(channel));
                 if (channel != Settings.Current.UpdateChannel || (!manual && !Settings.Current.AutoUpdate)) return;
                 if (info == null) throw new InvalidOperationException("No release available");

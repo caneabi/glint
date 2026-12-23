@@ -287,6 +287,7 @@
   "Download complete": "Download abgeschlossen",
   "Install {0} and restart Glint? Save your work first.": "{0} installieren und Glint neu starten? Speichere vorher deine Arbeit.",
   "Update failed": "Update fehlgeschlagen",
+  "Checking for updates…": "Suche nach Updates…",
   "Update check failed": "Update-Prüfung fehlgeschlagen",
   "No update server set up": "Kein Update-Server eingerichtet",
   "Version ": "Version ",

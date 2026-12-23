@@ -4,6 +4,8 @@
 
 ### Update from Glint
 
+When you check for updates in Settings → Info, Glint now shows a message while it contacts GitHub.
+
 Click an update notification to download the latest build from your selected channel. Glint checks the download and asks before restarting, so you can save your work first. Installed copies keep the previous version as a backup. Portable copies still open the GitHub release page.
 
 ### Choose your language

@@ -287,6 +287,7 @@
   "Download complete": "Загрузка завершена",
   "Install {0} and restart Glint? Save your work first.": "Установить {0} и перезапустить Glint? Сначала сохраните свою работу.",
   "Update failed": "Не удалось обновить Glint",
+  "Checking for updates…": "Проверка обновлений…",
   "Update check failed": "Ошибка проверки обновлений",
   "No update server set up": "Сервер обновлений не настроен",
   "Version ": "Версия ",
