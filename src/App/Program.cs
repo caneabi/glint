@@ -23,8 +23,8 @@ namespace Glint
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-            Application.ThreadException += (s, e) => Toast.Error(L.T("Unerwarteter Fehler"), "Unbehandelte Ausnahme", e.Exception);
-            AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Error("Schwerer Fehler", e.ExceptionObject as Exception);
+            Application.ThreadException += (s, e) => Toast.Error(L.T("Unexpected error"), "Unhandled exception", e.Exception);
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Error("Fatal error", e.ExceptionObject as Exception);
             Settings.Load();
             L.Init(Settings.Current.Language);
 #if SELFTEST

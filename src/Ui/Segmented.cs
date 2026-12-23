@@ -6,6 +6,7 @@ namespace Glint
 {
     class Segmented : UiControl
     {
+        internal static readonly Color Track = Color.FromArgb(34, 34, 37);
         readonly string[] names, values;
         public int Index;
         public string Value { get { return values[Index]; } }
@@ -23,7 +24,7 @@ namespace Glint
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = Begin(e);
-            Ui.Pill(g, new RectangleF(0, 0, LW, LH), Color.FromArgb(34, 34, 37), Ui.ControlRadius);
+            Ui.Pill(g, new RectangleF(0, 0, LW, LH), Track, Ui.ControlRadius);
             float w = LW / names.Length;
             for (int i = 0; i < names.Length; i++)
             {

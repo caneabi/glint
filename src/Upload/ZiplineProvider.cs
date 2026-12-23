@@ -17,7 +17,7 @@ namespace Glint
     {
         public string Upload(Destination d, byte[] data, string name, string mime)
         {
-            if (string.IsNullOrWhiteSpace(d.Url)) throw new InvalidOperationException("Zipline-URL fehlt");
+            if (string.IsNullOrWhiteSpace(d.Url)) throw new InvalidOperationException("Missing Zipline URL");
             var h = Headers(d);
             return UrlFrom(HttpSend.Multipart(d, Endpoint(d.Url), h, "file", data, name, mime));
         }
@@ -34,7 +34,7 @@ namespace Glint
             if (quality != "")
             {
                 int q;
-                if (!int.TryParse(quality, out q) || q < 0 || q > 100) throw new InvalidOperationException("Kompression muss zwischen 0 und 100 liegen");
+                if (!int.TryParse(quality, out q) || q < 0 || q > 100) throw new InvalidOperationException("Compression must be between 0 and 100");
                 set("x-zipline-image-compression-percent", q.ToString());
                 set("x-zipline-image-compression-type", d.ZCompressType);
             }
@@ -42,7 +42,7 @@ namespace Glint
             if (views != "")
             {
                 int v;
-                if (!int.TryParse(views, out v) || v < 0) throw new InvalidOperationException("Max. Aufrufe muss eine Zahl sein");
+                if (!int.TryParse(views, out v) || v < 0) throw new InvalidOperationException("Maximum views must be a number");
                 set("x-zipline-max-views", v.ToString());
             }
             set("x-zipline-deletes-at", d.ZExpiry);
@@ -64,7 +64,7 @@ namespace Glint
         public static string UrlFrom(string json)
         {
             string url = HttpSend.JsonPath(json, "files[0].url") ?? HttpSend.JsonPath(json, "files[0]");
-            if (string.IsNullOrEmpty(url)) throw new InvalidOperationException("Antwort enthält keine URL");
+            if (string.IsNullOrEmpty(url)) throw new InvalidOperationException("No URL in response");
             return url;
         }
     }

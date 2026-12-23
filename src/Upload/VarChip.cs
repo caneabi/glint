@@ -21,7 +21,7 @@ namespace Glint
             reset.Tick += delegate { reset.Stop(); copied = false; Invalidate(); };
         }
 
-        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); if (Hovered != null) Hovered(Hint + "  ·  " + L.T("Klicken zum Kopieren")); }
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); if (Hovered != null) Hovered(Hint + "  ·  " + L.T("Click to copy")); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (Hovered != null) Hovered(null); }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -29,7 +29,7 @@ namespace Glint
             Clipboard.SetText(Variable);
             copied = true; reset.Stop(); reset.Start();
             Invalidate();
-            if (Hovered != null) Hovered(L.T("Kopiert") + ": " + Variable);
+            if (Hovered != null) Hovered(L.T("Copied") + ": " + Variable);
         }
 
         protected override void OnPaint(PaintEventArgs e)

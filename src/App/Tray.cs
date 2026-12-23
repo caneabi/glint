@@ -107,7 +107,7 @@ namespace Glint
                 keyed.Add(new KeyValuePair<ToolStripMenuItem, string>(it, k));
                 return it;
             };
-            var open = MenuKit.Item(L.T("Glint öffnen"), OpenSettings);
+            var open = MenuKit.Item(L.T("Open Glint"), OpenSettings);
             open.Image = MenuKit.MarkImage();
             menu.Items.Add(open);
             menu.Items.Add(new ToolStripSeparator());
@@ -117,7 +117,7 @@ namespace Glint
             menu.Items.Add(capture("Ocr", "scan-text"));
             menu.Items.Add(capture("Color", "droplet"));
             menu.Items.Add(capture("Measure", "ruler"));
-            var more = MenuKit.Sub(L.T("Mehr"), true);
+            var more = MenuKit.Sub(L.T("More"), true);
             more.Image = MenuKit.IconImage("ellipsis");
             more.DropDownItems.Add(capture("Repeat", "repeat"));
             more.DropDownItems.Add(capture("ActiveWindow", "app-window"));
@@ -125,21 +125,21 @@ namespace Glint
             more.DropDownItems.Add(capture("Delayed", "timer"));
             more.DropDownItems.Add(capture("Upload", "cloud-upload"));
             more.DropDownItems.Add(new ToolStripSeparator());
-            more.DropDownItems.Add(MenuKit.Item(L.T("Bild öffnen…"), OpenFile, "file"));
-            more.DropDownItems.Add(MenuKit.Item(L.T("Aus Zwischenablage laden"), LoadClipboard, "clipboard"));
+            more.DropDownItems.Add(MenuKit.Item(L.T("Open image…"), OpenFile, "file"));
+            more.DropDownItems.Add(MenuKit.Item(L.T("Load from clipboard"), LoadClipboard, "clipboard"));
             menu.Items.Add(more);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(MenuKit.Item("GitHub", () => System.Diagnostics.Process.Start("https://github.com/caneabi/glint"), "github"));
-            menu.Items.Add(MenuKit.Item(L.T("Fehler melden"), () => System.Diagnostics.Process.Start("https://github.com/caneabi/glint/issues/new"), "bug"));
+            menu.Items.Add(MenuKit.Item(L.T("Report a bug"), () => System.Diagnostics.Process.Start("https://github.com/caneabi/glint/issues/new"), "bug"));
             menu.Items.Add(new ToolStripSeparator());
-            var startup = MenuKit.Item(L.T("Mit Windows starten"), () =>
+            var startup = MenuKit.Item(L.T("Start with Windows"), () =>
             {
                 try { Installer.SetAutostart(!Installer.Autostart); }
-                catch (Exception ex) { Toast.Error(L.T("Autostart konnte nicht geändert werden"), "Autostart", ex); }
+                catch (Exception ex) { Toast.Error(L.T("Could not change autostart"), "Autostart", ex); }
             });
             menu.Items.Add(startup);
-            menu.Items.Add(MenuKit.Item(L.T("Einstellungen…"), OpenSettings));
-            menu.Items.Add(MenuKit.Item(L.T("Beenden"), Quit));
+            menu.Items.Add(MenuKit.Item(L.T("Settings…"), OpenSettings));
+            menu.Items.Add(MenuKit.Item(L.T("Quit"), Quit));
             menu.Opening += delegate
             {
                 var s = Settings.Current;
@@ -155,7 +155,7 @@ namespace Glint
 
         void LoadClipboard()
         {
-            if (!Clipboard.ContainsImage()) { Toast.Show(L.T("Kein Bild in der Zwischenablage")); return; }
+            if (!Clipboard.ContainsImage()) { Toast.Show(L.T("No image in the clipboard")); return; }
             using (var img = Clipboard.GetImage()) new Editor(Imaging.Normalize(img)).Show();
         }
 
@@ -210,16 +210,16 @@ namespace Glint
                 if ((combo & Keys.KeyCode) == Keys.PrintScreen) { KeyHook.Bindings[combo] = () => Run(action); continue; }
                 uint mod, vk;
                 if (!Settings.ParseHotkey(d.Hotkey, out mod, out vk)) continue;
-                if (!Native.RegisterHotKey(sink.Handle, actions.Count, mod | 0x4000, vk)) { failed.Add("Upload " + d.Name); Failed.Add(action); }
+                if (!Native.RegisterHotKey(sink.Handle, actions.Count, mod | 0x4000, vk)) { failed.Add(L.T("Upload") + " " + d.Name); Failed.Add(action); }
                 actions.Add(action);
             }
-            if (failed.Count > 0) Toast.Error(L.T("Hotkey belegt"), "Hotkeys nicht registriert: " + string.Join(", ", failed), null);
+            if (failed.Count > 0) Toast.Error(L.T("Hotkey already in use"), "Hotkeys not registered: " + string.Join(", ", failed), null);
         }
 
         // Upload the focused image, otherwise ask for an area.
         void UploadTo(Destination d)
         {
-            if (d == null) { Toast.Error(L.T("Kein Upload-Ziel eingerichtet"), "Upload ohne Ziel", null); return; }
+            if (d == null) { Toast.Error(L.T("No upload target set up"), "No upload destination", null); return; }
             var src = Form.ActiveForm as IImageSource;
             if (src != null)
             {
@@ -243,7 +243,7 @@ namespace Glint
                 case "Upload": UploadTo(Uploader.Active); break;
                 case "Fullscreen": Deliver(Imaging.Grab(Screen.FromPoint(Cursor.Position).Bounds), false); break;
                 case "Delayed":
-                    Toast.Show(L.T("Aufnahme in 3 Sekunden…"), 1200);
+                    Toast.Show(L.T("Capturing in 3 seconds…"), 1200);
                     Later(3000, () => Run("Fullscreen"));
                     break;
                 case "ActiveWindow":
@@ -303,16 +303,16 @@ namespace Glint
             try
             {
                 string text = await OcrCopy(b);
-                if (text == "") { Toast.Show(L.T("Kein Text gefunden")); return; }
-                Toast.Show(L.T("Text kopiert: ") + (text.Length > 48 ? text.Substring(0, 48) + "…" : text));
+                if (text == "") { Toast.Show(L.T("No text found")); return; }
+                Toast.Show(L.T("Text copied: ") + (text.Length > 48 ? text.Substring(0, 48) + "…" : text));
             }
-            catch (Exception ex) { Toast.Error(L.T("Texterkennung fehlgeschlagen"), "OCR", ex); }
+            catch (Exception ex) { Toast.Error(Ocr.FailureMessage(ex), "OCR", ex); }
             finally { b.Dispose(); }
         }
 
         async void StartScrolling(Rectangle r)
         {
-            Toast.Show(L.T("Scrolling startet – Esc beendet"), 900);
+            Toast.Show(L.T("Scrolling starts, Esc stops"), 900);
             await Task.Delay(1100);
             var result = await ScrollCapture.Run(r, Settings.Current.MaxScroll);
             if (result.Image != null) Deliver(result.Image, false);
@@ -324,14 +324,14 @@ namespace Glint
             string afterMode = Settings.Current.After;
             if (afterMode != "copy") Sounds.Play(Sounds.Kind.Screenshot);
             string after = Settings.Current.After;
-            if (after == "copy") { Imaging.Copy(b); b.Dispose(); Toast.Show(L.T("In die Zwischenablage kopiert")); return; }
+            if (after == "copy") { Imaging.Copy(b); b.Dispose(); Toast.Show(L.T("Copied to clipboard")); return; }
             if (after == "thumbnail") { new FloatingPreview(b).Show(); return; }
             new Editor(b).Show();
         }
 
         public void OpenFile()
         {
-            using (var d = new OpenFileDialog { Filter = "Bilder|*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif" })
+            using (var d = new OpenFileDialog { Filter = L.T("Images").Replace("|", "") + "|*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif" })
                 if (d.ShowDialog() == DialogResult.OK) OpenPath(d.FileName);
         }
 
@@ -341,7 +341,7 @@ namespace Glint
             {
                 new Editor(Imaging.Load(f)).Show();
             }
-            catch (Exception ex) { Toast.Error(L.T("Bild konnte nicht geöffnet werden"), "Öffnen von " + f, ex); }
+            catch (Exception ex) { Toast.Error(L.T("Could not open image"), "Opening " + f, ex); }
         }
 
         protected override void Dispose(bool d) { if (d) { Microsoft.Win32.SystemEvents.UserPreferenceChanged -= ThemeChanged; icon.Dispose(); KeyHook.Uninstall(); Imaging.CleanTemp(false); } base.Dispose(d); }

@@ -17,10 +17,10 @@ namespace Glint
         {
             switch (Modes[i])
             {
-                case "wallpaper": return L.T("Hintergrundbild");
-                case "transparent": return "Transparent";
+                case "wallpaper": return L.T("Wallpaper");
+                case "transparent": return L.T("Transparent");
                 case "color": return Settings.Current.WindowBgColor.ToUpperInvariant();
-                default: return L.T("Ohne Rand");
+                default: return L.T("No border");
             }
         }
 

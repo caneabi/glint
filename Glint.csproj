@@ -15,6 +15,9 @@
     <DefineConstants Condition="'$(Configuration)' == 'Test'">$(DefineConstants);SELFTEST</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <LanguagePack Include="languages\*.json" Exclude="languages\en.json" />
+    <AssemblyMetadata Include="LanguagePacks" Value="@(LanguagePack->'%(Filename)', ',')" />
+    <None Update="languages\*.json" CopyToOutputDirectory="PreserveNewest" Condition="'$(Configuration)' == 'Checks'" />
     <Compile Include="src\**\*.cs" />
     <Compile Include="tests\**\*.cs" Condition="'$(Configuration)' == 'Test'" />
   </ItemGroup>

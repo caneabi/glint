@@ -100,8 +100,8 @@ namespace Glint
                     using (var path = Renderer.Round(rects[i], K(Ui.ControlRadius))) using (var b = new SolidBrush(Color.FromArgb(28, 255, 255, 255))) g.FillPath(b, path);
                 Icons.DrawLucide(g, Icon[i], rects[i].X + rects[i].Width / 2f, rects[i].Y + rects[i].Height / 2f, K(17), Math.Max(1.2f, k * 1.35f), IconColor);
             }
-            if (hoverDrag) Chip.Draw(g, L.T("In andere App ziehen"), imgRect);
-            else if (hover >= 0 || hoverClose) Chip.Draw(g, hoverClose ? L.T("Schließen") : Tips[hover], imgRect, KeyOf(hoverClose ? "close" : Ids[hover]));
+            if (hoverDrag) Chip.Draw(g, L.T("Drag to another app"), imgRect);
+            else if (hover >= 0 || hoverClose) Chip.Draw(g, hoverClose ? L.T("Close") : Tips[hover], imgRect, KeyOf(hoverClose ? "close" : Ids[hover]));
             if (inside)
             {
                 Ui.Disc(g, dragRect.X, dragRect.Y, dragRect.Width, hoverDrag ? Color.FromArgb(235, 60, 60, 65) : Color.FromArgb(170, 28, 28, 28));
@@ -166,8 +166,8 @@ namespace Glint
             switch (id)
             {
                 case "edit": handedOff = true; new Editor(img).Show(); Close(); break;
-                case "copy": Imaging.Copy(img); Toast.Show(L.T("In die Zwischenablage kopiert")); Close(); break;
-                case "save": Toast.Show(L.T("Gespeichert: ") + Path.GetFileName(Imaging.QuickSave(img))); Close(); break;
+                case "copy": Imaging.Copy(img); Toast.Show(L.T("Copied to clipboard")); Close(); break;
+                case "save": Toast.Show(L.T("Saved: ") + Path.GetFileName(Imaging.QuickSave(img))); Close(); break;
                 case "upload": Uploader.RunActive(img); Close(); break;
                 case "ocr": handedOff = true; Tray.Instance.OcrAndCopy(img); Close(); break;
                 case "pin": handedOff = true; new PinWindow(img).Show(); Close(); break;

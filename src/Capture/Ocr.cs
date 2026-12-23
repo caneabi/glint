@@ -1,14 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading.Tasks;
-using System.Windows.Forms;
 using WinOcr = Windows.Media.Ocr;
 using WinImg = Windows.Graphics.Imaging;
 
@@ -16,6 +12,16 @@ namespace Glint
 {
     static class Ocr
     {
+        sealed class MissingLanguageException : InvalidOperationException
+        {
+            public MissingLanguageException() : base(L.T("No OCR language installed. Add text recognition in Windows language settings.")) { }
+        }
+
+        public static string FailureMessage(Exception error)
+        {
+            return error is MissingLanguageException ? error.Message : L.T("Text recognition failed");
+        }
+
         public static async Task<string> Recognize(Bitmap source)
         {
             var engine = WinOcr.OcrEngine.TryCreateFromUserProfileLanguages();
@@ -24,7 +30,7 @@ namespace Glint
                 var any = WinOcr.OcrEngine.AvailableRecognizerLanguages.FirstOrDefault();
                 if (any != null) engine = WinOcr.OcrEngine.TryCreateFromLanguage(any);
             }
-            if (engine == null) throw new InvalidOperationException("Kein OCR-Sprachpaket installiert (Windows-Einstellungen > Zeit und Sprache > Sprache: Texterkennung hinzufügen)");
+            if (engine == null) throw new MissingLanguageException();
             // Small crops read much better when upscaled.
             int f = Math.Min(source.Width, source.Height) < 300 ? 3 : 1;
             float maxDim = WinOcr.OcrEngine.MaxImageDimension;
@@ -55,7 +61,7 @@ namespace Glint
         static async Task<T> Wait<T>(Windows.Foundation.IAsyncOperation<T> op)
         {
             while (op.Status == Windows.Foundation.AsyncStatus.Started) await Task.Delay(5).ConfigureAwait(false);
-            if (op.Status != Windows.Foundation.AsyncStatus.Completed) throw new InvalidOperationException("OCR-Fehler: " + op.ErrorCode);
+            if (op.Status != Windows.Foundation.AsyncStatus.Completed) throw new InvalidOperationException(string.Format(L.T("OCR error: {0}"), op.ErrorCode));
             return op.GetResults();
         }
     }

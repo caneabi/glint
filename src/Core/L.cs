@@ -1,329 +1,187 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 
 namespace Glint
 {
-    // German text is the key.
     static class L
     {
-        public static string Code = "de";
+        public static string Code = "en";
+#if SELFTEST
         public static bool En { get { return Code == "en"; } }
+#endif
+        public static readonly Dictionary<string, string> Names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        static readonly Dictionary<string, string> installed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        static Dictionary<string, string> active;
+        static string Folder { get { return Path.Combine(Settings.Dir, "Languages"); } }
 
         public static void Init(string setting)
         {
-            Code = setting == "de" || setting == "en" ? setting : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de" ? "de" : "en";
+            Load(setting, CultureInfo.CurrentUICulture, Folder);
         }
 
-        public static string T(string de)
+        internal static void Load(string setting, CultureInfo culture, string folder)
         {
-            string en;
-            return En && English.TryGetValue(de, out en) ? en : de;
+            Names.Clear();
+            Names.Add("auto", "Auto");
+            Names.Add("en", "English");
+            installed.Clear();
+            foreach (string tag in LanguagePacks.Available) Register(tag, null);
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(folder, "*.json"))
+                    Register(Path.GetFileNameWithoutExtension(file), file);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+
+            string requested = string.IsNullOrEmpty(setting) || string.Equals(setting, "auto", StringComparison.OrdinalIgnoreCase)
+                ? culture.Name : setting;
+            Code = "en";
+            active = null;
+            while (!string.IsNullOrEmpty(requested))
+            {
+                if (requested.Equals("en", StringComparison.OrdinalIgnoreCase)) break;
+                string path;
+                if (installed.TryGetValue(requested, out path))
+                {
+                    try
+                    {
+                        using (var stream = File.OpenRead(path)) active = LanguagePacks.Read(stream);
+                        Code = Path.GetFileNameWithoutExtension(path);
+                        break;
+                    }
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
+                    { installed.Remove(requested); }
+                }
+                int dash = requested.LastIndexOf('-');
+                if (dash < 0) break;
+                requested = requested.Substring(0, dash);
+            }
         }
 
-        static readonly Dictionary<string, string> English = new Dictionary<string, string> {
-            {"Glint vom Computer entfernen?", "Remove Glint from this computer?"},
-            {"Auch Einstellungen, gespeicherte Upload-Zugangsdaten und Logs löschen?\nDeine Screenshots bleiben erhalten.", "Also delete settings, saved upload credentials and logs?\nYour screenshots are kept."},
-            {"Unerwarteter Fehler", "Unexpected error"},
-            {"Glint einrichten", "Set up Glint"},
-            {"In Programme installieren", "Install to Programs"},
-            {"Eintrag im Startmenü", "Start menu entry"},
-            {"Verknüpfung auf dem Desktop", "Desktop shortcut"},
-            {"Mit Windows starten", "Start with Windows"},
-            {"Los geht's", "Get started"},
-            {"Einrichten", "Set up"},
-            {"Glint starten", "Start Glint"},
-            {"Ohne Einrichtung nutzen", "Use without setup"},
-            {"Zurück", "Back"},
-            {"Das Pixel, auf das es ankommt.", "The pixel that matters."},
-            {"Aufnehmen, markieren, anpinnen und teilen. Die Einrichtung dauert nur einen Moment und braucht keine Administratorrechte.", "Capture, annotate, pin and share. Setup takes a moment and needs no administrator rights."},
-            {"Wie soll Glint laufen?", "How should Glint run?"},
-            {"Das kannst du später jederzeit ändern.", "You can change this at any time."},
-            {"Fast geschafft", "Almost there"},
-            {"Alles bereit", "All set"},
-            {"Die Installation hat nicht geklappt, Details stehen im Log. Glint läuft trotzdem aus dem aktuellen Ordner.", "Installation failed, details are in the log. Glint still runs from the current folder."},
-            {"Glint wartet im Infobereich der Taskleiste.", "Glint is waiting in the system tray."},
-            {" Es startet ab jetzt mit Windows.", " It now starts with Windows."},
-            {"Glint läuft aus dem aktuellen Ordner und wartet im Infobereich der Taskleiste.", "Glint runs from the current folder and waits in the system tray."},
-            {"startet eine Aufnahme", "starts a capture"},
-            {"Weitere Aufnahmen", "More captures"},
-            {"Upload-Ziel", "Upload target"},
-            {"Optionen", "Options"},
-            {"Fenster-Snap", "Window snap"},
-            {"Bildschirm einfrieren", "Freeze screen"},
-            {"Großes Fadenkreuz", "Large crosshair"},
-            {"Einrichtung öffnen…", "Open setup…"},
-            {"Bild öffnen…", "Open image…"},
-            {"Einstellungen…", "Settings…"},
-            {"Logs öffnen", "Open logs"},
-            {"Beenden", "Quit"},
-            {"Hotkey belegt", "Hotkey already in use"},
-            {"Kein Upload-Ziel eingerichtet", "No upload target set up"},
-            {"Aufnahme in 3 Sekunden…", "Capturing in 3 seconds…"},
-            {"Kein Text gefunden", "No text found"},
-            {"Text kopiert: ", "Text copied: "},
-            {"Texterkennung fehlgeschlagen", "Text recognition failed"},
-            {"Scrolling startet – Esc beendet", "Scrolling starts, Esc stops"},
-            {"In die Zwischenablage kopiert", "Copied to clipboard"},
-            {"Bild konnte nicht geöffnet werden", "Could not open image"},
-            {"an", "on"},
-            {"aus", "off"},
-            {"Fadenkreuz", "Crosshair"},
-            {"Verschieben", "Move"},
-            {"Farbe kopieren", "Copy color"},
-            {"Leertaste", "Space"},
-            {"Farbe kopiert: ", "Color copied: "},
-            {"Kopieren  Strg+C", "Copy  Ctrl+C"},
-            {"Speichern  Strg+S", "Save  Ctrl+S"},
-            {"Anpinnen  Strg+P", "Pin  Ctrl+P"},
-            {"Hochladen  Strg+U", "Upload  Ctrl+U"},
-            {"Text erkennen  Strg+T", "Recognize text  Ctrl+T"},
-            {"In andere App ziehen", "Drag to another app"},
-            {"Auswählen  V", "Select  V"},
-            {"Pfeil  A", "Arrow  A"},
-            {"Lineal  U", "Ruler  U"},
-            {"Rechteck  R", "Rectangle  R"},
-            {"Weichzeichnen  B", "Blur  B"},
-            {"Freihand  P", "Freehand  P"},
-            {"Zuschneiden  X", "Crop  X"},
-            {"Linie  L", "Line  L"},
-            {"Schrittzähler  N", "Step counter  N"},
-            {"Textmarker  H", "Highlighter  H"},
-            {"Lupe  M", "Magnifier  M"},
-            {"Verpixeln  K", "Pixelate  K"},
-            {"Entfernen  E", "Erase  E"},
-            {"Rückgängig  Strg+Z", "Undo  Ctrl+Z"},
-            {"Wiederholen  Strg+Y", "Redo  Ctrl+Y"},
-            {"Aufnahme hinzufügen", "Add capture"},
-            {"Weitere Werkzeuge", "More tools"},
-            {"Farbe", "Color"},
-            {"Eigene Farbe", "Custom color"},
-            {"w-|Dünner", "w-|Thinner"},
-            {"w+|Dicker", "w+|Thicker"},
-            {"fill|Füllung", "fill|Fill"},
-            {"hand|Handgezeichnet", "hand|Hand-drawn"},
-            {"o-|Weniger Deckkraft", "o-|Less opacity"},
-            {"o+|Mehr Deckkraft", "o+|More opacity"},
-            {"   ↵ anwenden · A trim · C Farbe", "   ↵ apply · A trim · C color"},
-            {"Tab: kopieren", "Tab: copy"},
-            {"Bildgröße", "Image size"},
-            {"Füllung", "Fill"},
-            {"Skizze", "Sketch"},
-            {"Gespeichert: ", "Saved: "},
-            {"Speichern fehlgeschlagen", "Save failed"},
-            {"Kopieren fehlgeschlagen", "Copy failed"},
-            {"Breite in Pixeln", "Width in pixels"},
-            {"Kopiert: ", "Copied: "},
-            {"   ·   Kontrast zu {0}: {1:0.00}:1 (WCAG)   Lc {2:0} (APCA)", "   ·   Contrast to {0}: {1:0.00}:1 (WCAG)   Lc {2:0} (APCA)"},
-            {"Farbformat: ", "Color format: "},
-            {"Keine gültige Bilddatei", "Not a valid image file"},
-            {"Taste drücken…", "Press a key…"},
-            {"Aufnahme", "Capture"},
-            {"Tastenkürzel", "Shortcuts"},
-            {"Schwebendes Fenster", "Floating window"},
-            {"Hochgeladen, Link steht im Log", "Uploaded, the link is in the log"},
-            {"Glint läuft noch. Beende es und starte das Update erneut.", "Glint is still running. Quit it and start the update again."},
-            {"Immer auf dem Hauptbildschirm", "Always on main screen"},
-            {"Ausgabe", "Output"},
-            {"Glint – Einstellungen", "Glint settings"},
-            {"Fenster", "Window"},
-            {"Kopieren", "Copy"},
-            {"Nach der Aufnahme", "After capture"},
-            {"Autostart konnte nicht geändert werden", "Could not change autostart"},
-            {"Farbformat", "Color format"},
-            {"Max. Scroll-Höhe", "Max. scroll height"},
-            {"Speicherordner", "Save folder"},
-            {"Dateiformat", "File format"},
-            {"JPEG-Qualität", "JPEG quality"},
-            {"Ausgabegröße", "Output size"},
-            {"Ziel „", "Remove target “"},
-            {"“ samt Zugangsdaten entfernen? Hochgeladene Dateien bleiben erhalten.", "” and its credentials? Uploaded files are kept."},
-            {"Neu", "New"},
-            {"Eigene", "Custom"},
-            {"Glint – Upload-Ziel", "Glint upload target"},
-            {"Zipline-URL", "Zipline URL"},
-            {"Öffentliche URL", "Public URL"},
-            {"Ordner (optional)", "Folder (optional)"},
-            {"Upload-URL", "Upload URL"},
-            {"Dateifeld", "File field"},
-            {"Header (A: b; C: d)", "Headers (A: b; C: d)"},
-            {"JSON-Pfad zur URL", "JSON path to URL"},
-            {"Unverschlüsseltes HTTP erlauben", "Allow unencrypted HTTP"},
-            {"Test-Upload", "Test upload"},
-            {"Abbrechen", "Cancel"},
-            {"Speichern", "Save"},
-            {"Lädt ein 1×1-px-Testbild hoch…", "Uploading a 1×1 px test image…"},
-            {"Erfolgreich: ", "Success: "},
-            {"Fehlgeschlagen, Details stehen im Log", "Failed, details are in the log"},
-            {"Lädt hoch…", "Uploading…"},
-            {"Link kopiert", "Link copied"},
-            {"Upload fehlgeschlagen", "Upload failed"},
-            {"Kein Ziel eingerichtet", "No target set up"},
-            {"Hochladen", "Upload"},
-            {"Text erkennen", "Recognize text"},
-            {"Anpinnen", "Pin"},
-            {"Schließen", "Close"},
-            {"Im Editor öffnen", "Open in editor"},
-            {"Auf 100 % zurücksetzen", "Reset to 100 %"},
-            {"Strg+C", "Ctrl+C"},
-            {"In Editor öffnen", "Open in editor"},
-            {"Deckkraft ", "Opacity "},
-            {"Allgemein", "General"},
-            {"Domain überschreiben", "Override domain"},
-            {"Max. Aufrufe", "Max views"},
-            {"Löschen nach (z. B. 7d)", "Delete after (e.g. 7d)"},
-            {"Passwort", "Password"},
-            {"Ordner-ID", "Folder ID"},
-            {"Qualität (0–100)", "Quality (0-100)"},
-            {"Kompression: Format", "Compression: format"},
-            {"Namensformat", "Name format"},
-            {"Datum", "Date"},
-            {"Wörter", "Words"},
-            {"URL ohne Dateiendung", "URL without file extension"},
-            {"Originalnamen beibehalten", "Keep original name"},
-            {"Dateiname beim Speichern", "File name when saving"},
-            {"Dateiname beim Hochladen", "File name when uploading"},
-            {"Vorschau: ", "Preview: "},
-            {"Datum, z. B. 2026-11-07", "Date, e.g. 2026-11-07"},
-            {"Uhrzeit, z. B. 14-30-05", "Time, e.g. 14-30-05"},
-            {"Datum in eigenem Format", "Date in your own format"},
-            {"Zufallswert", "Random value"},
-            {"Zufallswert mit fester Länge", "Random value with fixed length"},
-            {"Fortlaufende Nummer", "Running number"},
-            {"Nummer mit führenden Nullen", "Number with leading zeros"},
-            {"Bildbreite", "Image width"},
-            {"Bildhöhe", "Image height"},
-            {"Windows-Benutzer", "Windows user"},
-            {"Glint öffnen", "Open Glint"},
-            {"Mehr", "More"},
-            {"Aus Zwischenablage laden", "Load from clipboard"},
-            {"Fehler melden", "Report a bug"},
-            {"Kein Bild in der Zwischenablage", "No image in the clipboard"},
-            {"Öffnen", "Open"},
-            {"Einrichtung", "Setup"},
-            {"Hintergrund bei Fensteraufnahmen", "Window capture background"},
-            {"Hintergrundbild", "Wallpaper"},
-            {"Ohne Rand", "No border"},
-            {"Töne", "Sounds"},
-            {"Ein Klick auf den Lautsprecher spielt den Ton ab.", "Click the speaker to hear a sound."},
-            {"Upload abgeschlossen", "Upload finished"},
-            {"Diese Tasten gelten, solange ein schwebendes Fenster offen ist.", "These keys work while a floating window is open."},
-            {"Auch in anderen Apps reagieren", "Also react in other apps"},
-            {"Datei ist nicht für Bilder gedacht.", "This file isn't meant for images."},
-            {"Nicht unterstützt: ", "Not supported: "},
-            {"Importiert. Prüfe die Werte vor dem Speichern.", "Imported. Check the values before saving."},
-            {"ShareX-Datei konnte nicht gelesen werden", "Could not read the ShareX file"},
-            {"Wert", "Value"},
-            {"Keiner", "None"},
-            {"Binär", "Binary"},
-            {"Methode", "Method"},
-            {"Anfrage-URL", "Request URL"},
-            {"URL-Parameter", "URL parameters"},
-            {"Fehlermeldung", "Error message"},
-            {"Die Anfrage hat keinen Body.", "The request has no body."},
-            {"Das Bild wird direkt als Body gesendet.", "The image is sent directly as the body."},
-            {"Dateigröße in Bytes", "File size in bytes"},
-            {"Bild als Base64, für JSON oder XML", "Image as Base64, for JSON or XML"},
-            {"Ganze Antwort", "Whole response"},
-            {"Wert aus JSON, auch mit [0]", "Value from JSON, also with [0]"},
-            {"Wert aus XML per XPath", "Value from XML via XPath"},
-            {"Regex auf die Antwort, mit Gruppennummer", "Regex on the response, with group number"},
-            {"Antwort-Header", "Response header"},
-            {"Dateiname", "File name"},
-            {"Dateiendung", "File extension"},
-            {"Dateityp (MIME)", "MIME type"},
-            {"Dateigröße", "File size"},
-            {"Erstellt: Discord-Zeitstempel", "Created: Discord timestamp"},
-            {"Erstellt: relativ, z. B. vor 2 Minuten", "Created: relative, e.g. 2 minutes ago"},
-            {"Klicken zum Kopieren", "Click to copy"},
-            {"Kopiert", "Copied"},
-            {"Übernehmen", "Apply"},
-            {"Webhook-URL", "Webhook URL"},
-            {"Titel", "Title"},
-            {"Beschreibung", "Description"},
-            {"Footer-Icon (URL)", "Footer icon (URL)"},
-            {"Variablen: ", "Variables: "},
-            {"Variablen", "Variables"},
-            {"Glint – Farbe", "Glint – Color"},
-            {"Vordergrund", "Foreground"},
-            {"Hintergrund", "Background"},
-            {"AA groß", "AA large"},
-            {"Verlauf", "History"},
-            {"Noch keine Farben", "No colors yet"},
-            {"Farbe aufnehmen", "Pick color"},
-            {"Klick", "Click"},
-            {"Aufnehmen", "Pick"},
-            {"Pfeile", "Arrows"},
-            {"Feinjustieren", "Nudge"},
-            {"Nur kopieren", "Copy only"},
-            {"Farbwähler", "Color picker"},
-            {"Bildschirm messen", "Measure screen"},
-            {"Lineal", "Ruler"},
-            {"Weich", "Soft"},
-            {"Stärke", "Strength"},
-            {"Weich oder Pixel", "Soft or pixel"},
-            {"Schriftart", "Font"},
-            {"Form", "Shape"},
-            {"Kreis", "Circle"},
-            {"Abgerundet", "Rounded"},
-            {"Quadrat", "Square"},
-            {"Eigene Farbe…", "Custom color…"},
-            {"Aus", "Off"},
-            {"Speichern unter…", "Save as…"},
-            {"Einfügen", "Paste"},
-            {"Bearbeiten", "Edit"},
-            {"Duplizieren", "Duplicate"},
-            {"Nach vorne", "Bring to front"},
-            {"Nach hinten", "Send to back"},
-            {"Löschen", "Delete"},
-            {"Alle kopieren", "Copy all"},
-            {"Erscheinungsbild", "Appearance"},
-            {"Wie Glint aussieht.", "How Glint looks."},
-            {"Glas-Effekt mit Unschärfe", "Frosted glass effect"},
-            {"Ziehen", "Drag"},
-            {"Fläche messen", "Measure area"},
-            {"Link nach Upload", "Link after upload"},
-            {"Farbpanel: Kopieren", "Color panel: Copy"},
-            {"Farbpanel: Schließen", "Color panel: Close"},
-            {"Farbpanel: Neue Farbe", "Color panel: New color"},
-            {"Farbpanel: Tauschen", "Color panel: Swap"},
-            {"Diese Tasten nutzt schon Windows oder eine andere App", "Windows or another app already uses these keys"},
-            {"Bei „{0}“ entfernt", "Removed from “{0}”"},
-            {"Version, Logs und Einrichtung.", "Version, logs and setup."},
-            {"Nach Farbaufnahme", "After picking a color"},
-            {"Lädt hoch… Klicken zum Abbrechen", "Uploading… click to cancel"},
-            {"Upload abgebrochen", "Upload canceled"},
-            {"Klicken zum Abbrechen", "Click to cancel"},
-            {"Update-Kanal", "Update channel"},
-            {"Sprache", "Language"},
-            {"Tray-Symbol anzeigen", "Show tray icon"},
-            {"Beim Start im Tray bleiben", "Stay in tray on start"},
-            {"Automatisch nach Updates suchen", "Check for updates automatically"},
-            {"Jetzt suchen", "Check now"},
-            {"Glint beenden", "Quit Glint"},
-            {"Beenden…", "Quit…"},
-            {"Ohne Tray-Symbol öffnet ein erneuter Start von Glint dieses Fenster.", "Without a tray icon, starting Glint again opens this window."},
-            {"Wie Glint gestartet wird und läuft.", "How Glint starts and runs."},
-            {"Wie Aufnahmen ablaufen.", "How captures behave."},
-            {"Klicken und Taste drücken. Gilt überall in Windows.", "Click and press a key. Works everywhere in Windows."},
-            {"Tasten, solange das Fenster den Fokus hat.", "Keys while the window has focus."},
-            {"Wie Bilder gespeichert und kopiert werden.", "How images are saved and copied."},
-            {"Der Schalter wählt das aktive Ziel, Hotkeys laden direkt hoch.", "The switch picks the active target, hotkeys upload directly."},
-            {"Auf dem neuesten Stand", "You're up to date"},
-            {"Update auf {0} verfügbar, zum Herunterladen klicken", "Update {0} available, click to download"},
-            {"Update-Prüfung fehlgeschlagen", "Update check failed"},
-            {"Kein Update-Server eingerichtet", "No update server set up"},
-            {"Version ", "Version "},
-            {"Vollbild", "Fullscreen"},
-            {"Bereich", "Area"},
-            {"Fenster wählen", "Pick window"},
-            {"Aktives Fenster", "Active window"},
-            {"Text erkennen (OCR)", "Recognize text (OCR)"},
-            {"Scrolling-Aufnahme", "Scrolling capture"},
-            {"Bereich wiederholen", "Repeat area"},
-            {"Vollbild in 3 s", "Fullscreen in 3 s"},
-            {"Bereich hochladen", "Upload area"},
-            {"Text", "Text"},
-            {"Nicht belegt", "Not set"},
-        };
+        static void Register(string tag, string path)
+        {
+            if (!LanguagePacks.ValidTag(tag)) return;
+            try
+            {
+                var culture = CultureInfo.GetCultureInfo(tag);
+                Names[tag] = culture.NativeName;
+                if (path != null) installed[tag] = path;
+            }
+            catch (CultureNotFoundException) { }
+        }
+
+        public static bool NeedsDownload(string tag)
+        {
+            return LanguagePacks.Available.Contains(tag, StringComparer.OrdinalIgnoreCase) && !installed.ContainsKey(tag);
+        }
+
+        public static Task Download(string tag)
+        {
+            return Task.Run(() => LanguagePacks.Install(tag, Folder, LanguagePacks.Fetch));
+        }
+
+        public static string T(string english)
+        {
+            string translated;
+            return active != null && active.TryGetValue(english, out translated) ? translated : english;
+        }
+    }
+
+    static class LanguagePacks
+    {
+        const int Limit = 512 * 1024;
+        static readonly Assembly Assembly = typeof(L).Assembly;
+        public static readonly string[] Available = Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Where(a => a.Key == "LanguagePacks").SelectMany(a => a.Value.Split(',')).Where(ValidTag).ToArray();
+
+        internal static bool ValidTag(string tag)
+        {
+            return Regex.IsMatch(tag, @"^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$") && !tag.Equals("en", StringComparison.OrdinalIgnoreCase);
+        }
+
+        internal static Stream Fetch(string tag)
+        {
+            // Published builds use the matching Git revision, even if the branch moves.
+            var info = Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
+            string revision = info == null ? "" : info.InformationalVersion.Split('+').Last();
+            if (!Regex.IsMatch(revision, "^[0-9a-fA-F]{40}$")) revision = "refs/heads/nightly";
+            var req = (HttpWebRequest)WebRequest.Create("https://raw.githubusercontent.com/caneabi/glint/" + revision + "/languages/" + tag + ".json");
+            req.UserAgent = "Glint";
+            req.Timeout = req.ReadWriteTimeout = 15000;
+            req.AllowAutoRedirect = false;
+            using (var response = (HttpWebResponse)req.GetResponse())
+            {
+                if (response.StatusCode != HttpStatusCode.OK) throw new InvalidDataException();
+                using (var stream = response.GetResponseStream()) return BufferPack(stream);
+            }
+        }
+
+        static MemoryStream BufferPack(Stream input)
+        {
+            var output = new MemoryStream();
+            var buffer = new byte[8192];
+            int n;
+            while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                if (output.Length + n > Limit) throw new InvalidDataException();
+                output.Write(buffer, 0, n);
+            }
+            output.Position = 0;
+            return output;
+        }
+
+        internal static Dictionary<string, string> Read(Stream stream)
+        {
+            try
+            {
+                using (var reader = new StreamReader(BufferPack(stream), new UTF8Encoding(false, true)))
+                {
+                    var data = new JavaScriptSerializer { RecursionLimit = 4 }.Deserialize<Dictionary<string, string>>(reader.ReadToEnd());
+                    if (data == null || !data.Any(pair => Valid(pair.Key, pair.Value))) throw new InvalidDataException();
+                    return data.Where(pair => Valid(pair.Key, pair.Value)).ToDictionary(pair => pair.Key, pair => pair.Value);
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is FormatException ||
+                ex is InvalidCastException || ex is NotSupportedException || ex is OverflowException)
+            { throw new InvalidDataException("Invalid language pack", ex); }
+        }
+
+        internal static void Install(string tag, string folder, Func<string, Stream> fetch)
+        {
+            if (!Available.Contains(tag)) throw new ArgumentException("Unknown language");
+            Dictionary<string, string> data;
+            using (var stream = fetch(tag)) data = Read(stream);
+            if (!data.ContainsKey("Language")) throw new InvalidDataException();
+            Directory.CreateDirectory(folder);
+            string target = Path.Combine(folder, tag + ".json");
+            string temp = Path.Combine(folder, Path.GetRandomFileName());
+            try
+            {
+                File.WriteAllText(temp, new JavaScriptSerializer().Serialize(data), new UTF8Encoding(false));
+                if (File.Exists(target)) File.Replace(temp, target, null);
+                else File.Move(temp, target);
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
+        }
+
+        static bool Valid(string key, string value)
+        {
+            if (string.IsNullOrWhiteSpace(value) || value.Length > 2048) return false;
+            // Keep the exact composite format tokens, allowing translators to reorder them.
+            const string token = @"\{\d+(:[0-9.]+)?\}|[{}]";
+            return Regex.Matches(key, token).Cast<Match>().Select(m => m.Value).OrderBy(x => x)
+                .SequenceEqual(Regex.Matches(value, token).Cast<Match>().Select(m => m.Value).OrderBy(x => x));
+        }
+
     }
 }

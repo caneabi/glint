@@ -19,9 +19,9 @@ namespace Glint
         public static Uri ParseWebhook(string url)
         {
             Uri u;
-            if (!Uri.TryCreate((url ?? "").Trim(), UriKind.Absolute, out u)) throw new InvalidOperationException("Webhook-URL fehlt oder ist ungültig");
+            if (!Uri.TryCreate((url ?? "").Trim(), UriKind.Absolute, out u)) throw new InvalidOperationException("Missing or invalid webhook URL");
             bool official = u.Scheme == Uri.UriSchemeHttps && Regex.IsMatch(u.Host, @"^((ptb|canary)\.)?discord(app)?\.com$", RegexOptions.IgnoreCase);
-            if ((!official && !u.IsLoopback) || !Webhook.IsMatch(u.AbsolutePath)) throw new InvalidOperationException("Das ist keine Discord-Webhook-URL");
+            if ((!official && !u.IsLoopback) || !Webhook.IsMatch(u.AbsolutePath)) throw new InvalidOperationException("Not a Discord webhook URL");
             return u;
         }
 
@@ -95,7 +95,7 @@ namespace Glint
             var fields = new Dictionary<string, string> { { "payload_json", Payload(d, name, mime, data.Length, DateTimeOffset.Now) } };
             string body = HttpSend.Multipart(d, url, new Dictionary<string, string>(), "files[0]", data, name, mime, fields);
             string link = HttpSend.JsonPath(body, "attachments[0].url") ?? HttpSend.JsonPath(body, "embeds[0].image.url");
-            if (string.IsNullOrEmpty(link)) throw new InvalidOperationException("Antwort enthält keine URL");
+            if (string.IsNullOrEmpty(link)) throw new InvalidOperationException("No URL in response");
             return link;
         }
     }

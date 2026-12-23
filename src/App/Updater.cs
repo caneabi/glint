@@ -104,13 +104,13 @@ namespace Glint
                 if (info != null && info.Newer)
                 {
                     string url = info.Url;
-                    Toast.Action(string.Format(L.T("Update auf {0} verfügbar, zum Herunterladen klicken"), info.Label), 10000, () => Process.Start(url));
+                    Toast.Action(string.Format(L.T("Update {0} available, click to download"), info.Label), 10000, () => Process.Start(url));
                 }
-                else if (manual) Toast.Show(L.T("Auf dem neuesten Stand"), 2000);
+                else if (manual) Toast.Show(L.T("You're up to date"), 2000);
             }
             catch (Exception ex)
             {
-                if (manual) Toast.Error(L.T("Update-Prüfung fehlgeschlagen"), "Update check", ex);
+                if (manual) Toast.Error(L.T("Update check failed"), "Update check", ex);
                 else Log.Error("Update check", ex);
             }
         }

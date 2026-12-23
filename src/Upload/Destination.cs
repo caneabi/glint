@@ -22,7 +22,7 @@ namespace Glint
 
         public string TypeName
         {
-            get { return Type == "zipline" ? "Zipline" : Type == "r2" ? "Cloudflare R2" : Type == "s3" ? "S3" : Type == "discord" ? "Discord" : L.T("Eigene"); }
+            get { return Type == "zipline" ? "Zipline" : Type == "r2" ? "Cloudflare R2" : Type == "s3" ? "S3" : Type == "discord" ? "Discord" : L.T("Custom"); }
         }
 
         public string Get(string f)

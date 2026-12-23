@@ -32,9 +32,9 @@ namespace Glint
         static void CheckTransport(Destination d, Uri uri)
         {
             if (uri.Scheme == Uri.UriSchemeHttps) return;
-            if (uri.Scheme != Uri.UriSchemeHttp) throw new InvalidOperationException("Nur http und https sind erlaubt");
+            if (uri.Scheme != Uri.UriSchemeHttp) throw new InvalidOperationException("Only HTTP and HTTPS are supported");
             if (uri.IsLoopback || d.AllowHttp == "1") return;
-            throw new InvalidOperationException("Unverschlüsseltes HTTP ist für dieses Ziel nicht freigegeben");
+            throw new InvalidOperationException("Plain HTTP is disabled for this destination");
         }
 
         // Quotes and line breaks can't appear inside a multipart name.
@@ -71,7 +71,7 @@ namespace Glint
                 while ((n = s.Read(buf, 0, buf.Length)) > 0)
                 {
                     ms.Write(buf, 0, n);
-                    if (ms.Length > MaxResponse) throw new InvalidOperationException("Serverantwort ist zu groß");
+                    if (ms.Length > MaxResponse) throw new InvalidOperationException("Server response too large");
                 }
                 return Encoding.UTF8.GetString(ms.ToArray());
             }
@@ -100,7 +100,7 @@ namespace Glint
         public static Resp Send(Destination d, string method, string url, string contentType, Dictionary<string, string> headers, byte[] body)
         {
             Uri uri;
-            if (!Uri.TryCreate(url, UriKind.Absolute, out uri)) throw new InvalidOperationException("Ungültige URL");
+            if (!Uri.TryCreate(url, UriKind.Absolute, out uri)) throw new InvalidOperationException("Invalid URL");
             CheckTransport(d, uri);
             var req = (HttpWebRequest)WebRequest.Create(uri);
             req.Method = method;
@@ -124,7 +124,7 @@ namespace Glint
                 using (var res = (HttpWebResponse)req.GetResponse())
                 {
                     int code = (int)res.StatusCode;
-                    if (code >= 300) throw new InvalidOperationException("Weiterleitung nicht erlaubt: HTTP " + code + " nach " + res.Headers["Location"]);
+                    if (code >= 300) throw new InvalidOperationException("Redirect not allowed: HTTP " + code + " to " + res.Headers["Location"]);
                     return new Resp { Body = ReadLimited(res), Headers = res.Headers };
                 }
             }

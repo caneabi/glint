@@ -93,7 +93,7 @@ namespace Glint
             if (form != null) form.ActiveControl = this;
             KeyHook.Recorder = Capture;
             BackColor = Active;
-            Text = L.T("Taste drücken…");
+            Text = L.T("Press a key…");
             Focus();
         }
 

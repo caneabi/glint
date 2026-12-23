@@ -64,130 +64,136 @@ namespace Glint
 
         void BuildPages()
         {
-            Text = L.T("Glint – Einstellungen");
-            PageNames = new[] { L.T("Allgemein"), L.T("Aufnahme"), L.T("Tastenkürzel"), L.T("Schwebendes Fenster"), L.T("Töne"), L.T("Ausgabe"), "Upload", L.T("Erscheinungsbild"), "Info" };
+            Text = L.T("Glint settings");
+            PageNames = new[] { L.T("General"), L.T("Capture"), L.T("Shortcuts"), L.T("Floating window"), L.T("Sounds"), L.T("Output"), L.T("Upload"), L.T("Appearance"), L.T("Info") };
             var s = Settings.Current;
             var size = new Size(ClientSize.Width - Ui.S(SideW), ClientSize.Height - Ui.S(TopH));
 
-            var p = NewPage(L.T("Allgemein"), size, L.T("Wie Glint gestartet wird und läuft."));
-            var lang = new Segmented(new[] { "auto", "de", "en" }, new[] { "Auto", "Deutsch", "English" }, s.Language, 230);
-            lang.Changed = () =>
+            var p = NewPage(L.T("General"), size, L.T("How Glint starts and runs."));
+            string selected = s.Language == "auto" ? "auto" : L.Code;
+            var lang = new LanguagePicker(selected);
+            lang.Failed = ex =>
             {
-                s.Language = lang.Value;
-                s.Save();
-                L.Init(s.Language);
-                BeginInvoke(new Action(Relocalize)); // this control gets replaced too
+                Log.Error("Language download", ex);
+                if (!IsDisposed) ShowBanner(L.T("Could not download the language pack. Please try again."), 4500, true, null);
             };
-            p.AddRow(L.T("Sprache"), lang);
+            lang.Pick = code =>
+            {
+                L.Init(code);
+                s.Language = code == "auto" ? "auto" : L.Code;
+                s.Save();
+                BeginInvoke(new Action(Relocalize));
+            };
+            p.AddRow(L.T("Language"), lang);
             var auto = new Toggle(Installer.Autostart);
             auto.Changed = () =>
             {
                 try { Installer.SetAutostart(auto.On); }
-                catch (Exception ex) { Toast.Error(L.T("Autostart konnte nicht geändert werden"), "Autostart", ex); }
+                catch (Exception ex) { Toast.Error(L.T("Could not change autostart"), "Autostart", ex); }
             };
-            p.AddRow(L.T("Mit Windows starten"), auto);
+            p.AddRow(L.T("Start with Windows"), auto);
             var tray = new Toggle(s.ShowTray);
             tray.Changed = () => { s.ShowTray = tray.On; s.Save(); if (Tray.Instance != null) Tray.Instance.ApplyTrayVisibility(); };
-            p.AddRow(L.T("Tray-Symbol anzeigen"), tray);
+            p.AddRow(L.T("Show tray icon"), tray);
             var startTray = new Toggle(s.StartInTray);
             startTray.Changed = () => { s.StartInTray = startTray.On; s.Save(); };
-            p.AddRow(L.T("Beim Start im Tray bleiben"), startTray);
+            p.AddRow(L.T("Stay in tray on start"), startTray);
             var updates = new Toggle(s.AutoUpdate);
             updates.Changed = () => { s.AutoUpdate = updates.On; s.Save(); };
-            p.AddRow(L.T("Automatisch nach Updates suchen"), updates);
+            p.AddRow(L.T("Check for updates automatically"), updates);
             var channel = new Segmented(new[] { "stable", "nightly" }, new[] { "Stable", "Nightly" }, s.UpdateChannel, 150);
             channel.Changed = () => { s.UpdateChannel = channel.Value; s.Save(); };
-            p.AddRow(L.T("Update-Kanal"), channel);
+            p.AddRow(L.T("Update channel"), channel);
 
-            p = NewPage(L.T("Aufnahme"), size, L.T("Wie Aufnahmen ablaufen."));
-            var after = new Segmented(new[] { "thumbnail", "editor", "copy" }, new[] { L.T("Fenster"), "Editor", L.T("Kopieren") }, s.After, 230);
+            p = NewPage(L.T("Capture"), size, L.T("How captures behave."));
+            var after = new Segmented(new[] { "thumbnail", "editor", "copy" }, new[] { L.T("Window"), L.T("Editor"), L.T("Copy") }, s.After, 230);
             after.Changed = () => s.After = after.Value;
-            p.AddRow(L.T("Nach der Aufnahme"), after);
+            p.AddRow(L.T("After capture"), after);
             var snap = new Toggle(s.Snap); snap.Changed = () => s.Snap = snap.On;
-            p.AddRow(L.T("Fenster-Snap"), snap);
+            p.AddRow(L.T("Window snap"), snap);
             var freeze = new Toggle(s.Freeze); freeze.Changed = () => s.Freeze = freeze.On;
-            p.AddRow(L.T("Bildschirm einfrieren"), freeze);
+            p.AddRow(L.T("Freeze screen"), freeze);
             var cross = new Toggle(s.Crosshair); cross.Changed = () => s.Crosshair = cross.On;
-            p.AddRow(L.T("Großes Fadenkreuz"), cross);
+            p.AddRow(L.T("Large crosshair"), cross);
             var color = new Segmented(Colors.Formats, new[] { "HEX", "RGB", "HSL", "HSB", "OKLCH" }, s.ColorFormat, 300);
             color.Changed = () => s.ColorFormat = color.Value;
-            p.AddRow(L.T("Farbformat"), color);
-            var colorAfter = new Segmented(new[] { "panel", "copy" }, new[] { "Panel", L.T("Nur kopieren") }, s.ColorAfter, 230);
+            p.AddRow(L.T("Color format"), color);
+            var colorAfter = new Segmented(new[] { "panel", "copy" }, new[] { L.T("Panel"), L.T("Copy only") }, s.ColorAfter, 230);
             colorAfter.Changed = () => s.ColorAfter = colorAfter.Value;
-            p.AddRow(L.T("Nach Farbaufnahme"), colorAfter);
+            p.AddRow(L.T("After picking a color"), colorAfter);
             string[] heights = { "20000", "50000", "100000", "200000" };
             string nearest = heights.OrderBy(h => Math.Abs(int.Parse(h) - s.MaxScroll)).First();
             var scroll = new Segmented(heights, new[] { "20k", "50k", "100k", "200k" }, nearest, 230);
             scroll.Changed = () => s.MaxScroll = int.Parse(scroll.Value);
-            p.AddRow(L.T("Max. Scroll-Höhe"), scroll);
-            p.AddBlock(L.T("Hintergrund bei Fensteraufnahmen"), new WindowBgPicker(), 134);
+            p.AddRow(L.T("Max. scroll height"), scroll);
+            p.AddBlock(L.T("Window capture background"), new WindowBgPicker(), 134);
 
-            p = NewPage(L.T("Tastenkürzel"), size, L.T("Klicken und Taste drücken. Gilt überall in Windows."));
+            p = NewPage(L.T("Shortcuts"), size, L.T("Click and press a key. Works everywhere in Windows."));
             foreach (var kv in Settings.Labels) AddRecorder(p, boxes, kv.Key, L.T(kv.Value), s.Hotkeys.ContainsKey(kv.Key) ? s.Hotkeys[kv.Key] : "", true);
             p.BeginGroup();
             foreach (var kv in Settings.PanelLabels) AddRecorder(p, panelBoxes, kv.Key, L.T(kv.Value), s.PanelKeys.ContainsKey(kv.Key) ? s.PanelKeys[kv.Key] : "");
 
-            p = NewPage(L.T("Schwebendes Fenster"), size, L.T("Diese Tasten gelten, solange ein schwebendes Fenster offen ist."));
+            p = NewPage(L.T("Floating window"), size, L.T("These keys work while a floating window is open."));
             var global = new Toggle(s.GlobalKeys);
             global.Changed = () => { s.GlobalKeys = global.On; s.Save(); };
-            p.AddRow(L.T("Auch in anderen Apps reagieren"), global);
+            p.AddRow(L.T("Also react in other apps"), global);
             var mainScreen = new Toggle(s.PreviewOnMain);
             mainScreen.Changed = () => { s.PreviewOnMain = mainScreen.On; s.Save(); };
-            p.AddRow(L.T("Immer auf dem Hauptbildschirm"), mainScreen);
+            p.AddRow(L.T("Always on main screen"), mainScreen);
             foreach (var kv in Settings.PreviewLabels)
-                AddRecorder(p, previewBoxes, kv.Key, L.T(kv.Value.Substring(kv.Value.IndexOf(": ") + 2)), s.PreviewKeys.ContainsKey(kv.Key) ? s.PreviewKeys[kv.Key] : "");
+                AddRecorder(p, previewBoxes, kv.Key, L.T(kv.Value), s.PreviewKeys.ContainsKey(kv.Key) ? s.PreviewKeys[kv.Key] : "");
 
-            p = NewPage(L.T("Töne"), size, L.T("Ein Klick auf den Lautsprecher spielt den Ton ab."));
+            p = NewPage(L.T("Sounds"), size, L.T("Click the speaker to hear a sound."));
             AddSound(p, L.T("Screenshot"), Sounds.Kind.Screenshot, s.SoundScreenshot, v => s.SoundScreenshot = v);
-            AddSound(p, L.T("Upload abgeschlossen"), Sounds.Kind.Upload, s.SoundUpload, v => s.SoundUpload = v);
-            AddSound(p, L.T("Kopiert"), Sounds.Kind.Copy, s.SoundCopy, v => s.SoundCopy = v);
+            AddSound(p, L.T("Upload finished"), Sounds.Kind.Upload, s.SoundUpload, v => s.SoundUpload = v);
+            AddSound(p, L.T("Copied"), Sounds.Kind.Copy, s.SoundCopy, v => s.SoundCopy = v);
 
-            p = NewPage(L.T("Ausgabe"), size, L.T("Wie Bilder gespeichert und kopiert werden."));
+            p = NewPage(L.T("Output"), size, L.T("How images are saved and copied."));
             var folder = new PillButton(s.SaveDir, 280);
             folder.Changed = () =>
             {
                 using (var d = new FolderBrowserDialog { SelectedPath = s.SaveDir })
                     if (d.ShowDialog(this) == DialogResult.OK) { s.SaveDir = d.SelectedPath; folder.Caption = s.SaveDir; folder.Invalidate(); }
             };
-            p.AddStretch(L.T("Speicherordner"), folder);
-            var fmt = new Segmented(new[] { "auto", "png", "jpg", "webp" }, new[] { "Auto", "PNG", "JPEG", "WebP" }, s.Format, 230);
-            p.AddRow(L.T("Dateiformat"), fmt);
+            p.AddStretch(L.T("Save folder"), folder);
+            var fmt = new Segmented(new[] { "auto", "png", "jpg", "webp" }, new[] { L.T("Auto"), "PNG", "JPEG", "WebP" }, s.Format, 230);
+            p.AddRow(L.T("File format"), fmt);
             var quality = new Slider(10, 100, 5, s.JpegQuality, 230);
             quality.Changed = () => s.JpegQuality = quality.Value;
-            p.AddRow(L.T("JPEG-Qualität"), quality);
+            p.AddRow(L.T("JPEG quality"), quality);
             quality.Enabled = s.Format == "auto" || s.Format == "jpg"; // auto can pick JPEG
             fmt.Changed = () => { s.Format = fmt.Value; quality.Enabled = fmt.Value == "auto" || fmt.Value == "jpg"; };
             var scale = new Segmented(new[] { "100", "75", "50", "25" }, new[] { "100 %", "75 %", "50 %", "25 %" }, s.OutputScale.ToString(), 230);
             scale.Changed = () => s.OutputScale = int.Parse(scale.Value);
-            p.AddRow(L.T("Ausgabegröße"), scale);
+            p.AddRow(L.T("Output size"), scale);
             var link = new Segmented(new[] { "url", "markdown" }, new[] { "URL", "Markdown" }, s.LinkFormat, 230);
             link.Changed = () => s.LinkFormat = link.Value;
-            p.AddRow(L.T("Link nach Upload"), link);
-            p.AddBlock(L.T("Dateiname beim Speichern"), new FileNameEditor(s.FileNameSave, false, ".png", v => s.FileNameSave = v), 104);
-            p.AddBlock(L.T("Dateiname beim Hochladen"), new FileNameEditor(s.FileNameUpload, true, ".png", v => s.FileNameUpload = v), 104);
-            p.AddBlock(L.T("Variablen"), new FileNameVars(), 124);
+            p.AddRow(L.T("Link after upload"), link);
+            p.AddBlock(L.T("File name when saving"), new FileNameEditor(s.FileNameSave, false, ".png", v => s.FileNameSave = v), 104);
+            p.AddBlock(L.T("File name when uploading"), new FileNameEditor(s.FileNameUpload, true, ".png", v => s.FileNameUpload = v), 104);
+            p.AddBlock(L.T("Variables"), new FileNameVars(), 124);
 
-            uploadPage = NewPage("Upload", size, L.T("Der Schalter wählt das aktive Ziel, Hotkeys laden direkt hoch."));
+            uploadPage = NewPage(L.T("Upload"), size, L.T("The switch picks the active target, hotkeys upload directly."));
             BuildUploadPage();
 
-            p = NewPage(L.T("Erscheinungsbild"), size, L.T("Wie Glint aussieht."));
+            p = NewPage(L.T("Appearance"), size, L.T("How Glint looks."));
             var glass = new Toggle(s.GlassBlur);
             glass.Changed = () => { s.GlassBlur = glass.On; s.Save(); Glass.ApplyBlurSetting(); };
-            p.AddRow(L.T("Glas-Effekt mit Unschärfe"), glass);
+            p.AddRow(L.T("Frosted glass effect"), glass);
 
-            p = NewPage("Info", size, L.T("Version, Logs und Einrichtung."));
-            var checkNow = new PillButton(L.T("Jetzt suchen"), 110);
+            p = NewPage(L.T("Info"), size, L.T("Version, logs and setup."));
+            var checkNow = new PillButton(L.T("Check now"), 110);
             checkNow.Changed = () => Updater.Check(true);
             p.AddRow(L.T("Version ") + Updater.CurrentText, checkNow);
-            var logs = new PillButton(L.T("Öffnen"), 110);
+            var logs = new PillButton(L.T("Open"), 110);
             logs.Changed = Log.Open;
-            p.AddRow(L.T("Logs öffnen"), logs);
-            var setup = new PillButton(L.T("Öffnen"), 110);
+            p.AddRow(L.T("Open logs"), logs);
+            var setup = new PillButton(L.T("Open"), 110);
             setup.Changed = () => { Close(); if (Tray.Instance != null) Tray.Instance.RunSetupSoon(); };
-            p.AddRow(L.T("Einrichtung"), setup);
-            var quit = new PillButton(L.T("Beenden…"), 110);
+            p.AddRow(L.T("Setup"), setup);
+            var quit = new PillButton(L.T("Quit…"), 110);
             quit.Changed = () => { Close(); if (Tray.Instance != null) Tray.Instance.Quit(); };
-            p.AddRow(L.T("Glint beenden"), quit);
+            p.AddRow(L.T("Quit Glint"), quit);
 
             SelectPage(0);
         }
@@ -214,14 +220,14 @@ namespace Glint
                 {
                     var r = ShareXImport.Load(dlg.FileName);
                     var parts = new List<string>();
-                    if (!r.ImageCapable) parts.Add(L.T("Datei ist nicht für Bilder gedacht."));
-                    if (r.Unsupported.Count > 0) parts.Add(L.T("Nicht unterstützt: ") + string.Join(" ", r.Unsupported));
-                    notice = parts.Count > 0 ? string.Join(" ", parts) : L.T("Importiert. Prüfe die Werte vor dem Speichern.");
+                    if (!r.ImageCapable) parts.Add(L.T("This file isn't meant for images."));
+                    if (r.Unsupported.Count > 0) parts.Add(L.T("Not supported: ") + string.Join(" ", r.Unsupported));
+                    notice = parts.Count > 0 ? string.Join(" ", parts) : L.T("Imported. Check the values before saving.");
                     return r.Target;
                 }
                 catch (Exception ex)
                 {
-                    Toast.Error(L.T("ShareX-Datei konnte nicht gelesen werden"), "ShareX-Import", ex);
+                    Toast.Error(L.T("Could not read the ShareX file"), "ShareX import", ex);
                     return null;
                 }
             }
@@ -256,14 +262,14 @@ namespace Glint
                 var del = new IconButton("trash-2", 24);
                 del.Changed = () =>
                 {
-                    if (MessageBox.Show(this, L.T("Ziel „") + d.Name + L.T("“ samt Zugangsdaten entfernen? Hochgeladene Dateien bleiben erhalten."), "Glint", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                    if (MessageBox.Show(this, L.T("Remove target “") + d.Name + L.T("” and its credentials? Uploaded files are kept."), "Glint", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                     s.Destinations.Remove(d);
                     s.Save();
                     BeginInvoke(new Action(BuildUploadPage));
                 };
                 uploadPage.AddRow(d.Name + "  ·  " + d.TypeName, rec, edit, del, on);
             }
-            var names = new[] { "Zipline", "R2", "S3", "Discord", L.T("Eigene"), "ShareX" };
+            var names = new[] { "Zipline", "R2", "S3", "Discord", L.T("Custom"), "ShareX" };
             var types = new[] { "zipline", "r2", "s3", "discord", "custom", "sharex" };
             var pills = new Control[names.Length];
             for (int i = 0; i < names.Length; i++)
@@ -290,7 +296,7 @@ namespace Glint
                 };
                 pills[i] = pill;
             }
-            uploadPage.AddRow(L.T("Neu"), pills);
+            uploadPage.AddRow(L.T("New"), pills);
             if (uploadPage.Parent != null) Fit(uploadPage);
         }
 
@@ -326,8 +332,8 @@ namespace Glint
             bool ours = s.Hotkeys.ContainsValue(rec.Value) || s.Destinations.Any(d => d.Hotkey == rec.Value);
             rec.Taken = rec.Value != "" && !ours && Tray.Instance != null && Tray.Instance.IsTaken(rec.Value);
             rec.Invalidate();
-            if (rec.Taken) ShowBanner(L.T("Diese Tasten nutzt schon Windows oder eine andere App"), 4000, true, null);
-            else if (moved != null) ShowBanner(string.Format(L.T("Bei „{0}“ entfernt"), moved), 3000, false, null);
+            if (rec.Taken) ShowBanner(L.T("Windows or another app already uses these keys"), 4000, true, null);
+            else if (moved != null) ShowBanner(string.Format(L.T("Removed from “{0}”"), moved), 3000, false, null);
         }
 
         void AddRecorder(SettingsPage page, Dictionary<string, KeyRecorder> group, string key, string label, string value, bool global = false)

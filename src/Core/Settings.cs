@@ -16,11 +16,15 @@ namespace Glint
     class Settings
     {
         public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Glint");
+#if SELFTEST
         public static string FileOverride;
         static string FilePath { get { return FileOverride ?? Path.Combine(Dir, "settings.ini"); } }
+#else
+        static readonly string FilePath = Path.Combine(Dir, "settings.ini");
+#endif
         public static readonly Dictionary<string, string> Labels = new Dictionary<string, string> {
-            {"Fullscreen","Vollbild"},{"Area","Bereich"},{"Window","Fenster wählen"},{"ActiveWindow","Aktives Fenster"},
-            {"Ocr","Text erkennen (OCR)"},{"Scrolling","Scrolling-Aufnahme"},{"Repeat","Bereich wiederholen"},{"Delayed","Vollbild in 3 s"},{"Upload","Bereich hochladen"},{"Color","Farbe aufnehmen"},{"Measure","Bildschirm messen"}};
+            {"Fullscreen","Fullscreen"},{"Area","Area"},{"Window","Pick window"},{"ActiveWindow","Active window"},
+            {"Ocr","Recognize text (OCR)"},{"Scrolling","Scrolling capture"},{"Repeat","Repeat area"},{"Delayed","Fullscreen in 3 s"},{"Upload","Upload area"},{"Color","Pick color"},{"Measure","Measure screen"}};
         public Dictionary<string, string> Hotkeys = new Dictionary<string, string> {
             {"Fullscreen","Ctrl+Shift+D1"},{"Area","PrintScreen"},{"Window","Ctrl+Shift+D3"},{"ActiveWindow","Ctrl+Shift+D4"},
             {"Ocr","Ctrl+Shift+D5"},{"Scrolling","Ctrl+Shift+D6"},{"Repeat","Ctrl+Shift+D7"},{"Delayed","Ctrl+Shift+D8"},{"Upload",""},{"Color","Ctrl+Shift+D9"},{"Measure","Ctrl+Shift+D0"}};
@@ -31,13 +35,13 @@ namespace Glint
         public List<Destination> Destinations = new List<Destination>();
         public string ActiveDestination = "";
         public bool SetupDone, ShowTray = true, StartInTray = true, AutoUpdate = true, GlobalKeys = true, PreviewOnMain, SoundScreenshot = true, SoundUpload = true, SoundCopy = true;
-        public string Language = "auto", UpdateChannel = "stable", WindowBg = "trim", WindowBgColor = "#404448", FileNameSave = FileNames.DefaultSave, FileNameUpload = FileNames.DefaultUpload;
+        public string Language = "en", UpdateChannel = "stable", WindowBg = "trim", WindowBgColor = "#404448", FileNameSave = FileNames.DefaultSave, FileNameUpload = FileNames.DefaultUpload;
         public int FileCounter = 1;
         public static readonly Dictionary<string, string> PreviewLabels = new Dictionary<string, string> {
-            {"copy","Schwebendes Fenster: Kopieren"},{"edit","Schwebendes Fenster: Editor"},{"pin","Schwebendes Fenster: Anpinnen"},
-            {"save","Schwebendes Fenster: Speichern"},{"upload","Schwebendes Fenster: Hochladen"},{"ocr","Schwebendes Fenster: Text"},{"close","Schwebendes Fenster: Schließen"}};
+            {"copy","Copy"},{"edit","Editor"},{"pin","Pin"},
+            {"save","Save"},{"upload","Upload"},{"ocr","Text"},{"close","Close"}};
         public static readonly Dictionary<string, string> PanelLabels = new Dictionary<string, string> {
-            {"copy","Farbpanel: Kopieren"},{"close","Farbpanel: Schließen"},{"pick","Farbpanel: Neue Farbe"},{"swap","Farbpanel: Tauschen"}};
+            {"copy","Color panel: Copy"},{"close","Color panel: Close"},{"pick","Color panel: New color"},{"swap","Color panel: Swap"}};
         public Dictionary<string, string> PanelKeys = new Dictionary<string, string> {
             {"copy","Ctrl+C"},{"close","Escape"},{"pick","Space"},{"swap","X"}};
         public Dictionary<string, string> PreviewKeys = new Dictionary<string, string> {
@@ -60,7 +64,7 @@ namespace Glint
             try
             {
                 if (!File.Exists(FilePath)) return;
-                bool v2 = false, v3 = false, sawLanguage = false;
+                bool v2 = false, v3 = false;
                 foreach (var line in File.ReadAllLines(FilePath))
                 {
                     int i = line.IndexOf('=');
@@ -69,7 +73,7 @@ namespace Glint
                     if (k == "version") { v2 = v == "2" || v == "3"; v3 = v == "3"; }
                     else if (k == "uploadActive") Current.ActiveDestination = v;
                     else if (k == "setupDone") Current.SetupDone = v == "1";
-                    else if (k == "language") { Current.Language = v; sawLanguage = true; }
+                    else if (k == "language") Current.Language = v;
                     else if (k == "showTray") Current.ShowTray = v == "1";
                     else if (k == "startInTray") Current.StartInTray = v == "1";
                     else if (k == "autoUpdate") Current.AutoUpdate = v == "1";
@@ -92,7 +96,7 @@ namespace Glint
                         if (d == null) { d = new Destination { Id = parts[1] }; Current.Destinations.Add(d); }
                         bool secret = Array.IndexOf(Destination.SecretFields, parts[2]) >= 0;
                         string plain = secret ? Secrets.Unprotect(v) : v;
-                        if (secret && plain == "" && v != "") { Unreadable[k] = v; Log.Info("Secret nicht lesbar: " + k); }
+                        if (secret && plain == "" && v != "") { Unreadable[k] = v; Log.Info("Cannot read secret: " + k); }
                         d.Set(parts[2], plain);
                     }
                     else if (k.StartsWith("hotkey.")) Current.Hotkeys[k.Substring(7)] = v;
@@ -121,9 +125,8 @@ namespace Glint
                         string cur;
                         if (Current.PreviewKeys.TryGetValue(parts2[0], out cur) && cur == parts2[1]) Current.PreviewKeys[parts2[0]] = "Ctrl+" + parts2[1];
                     }
-                if (!sawLanguage) Current.Language = "de"; // existing installs stay German
             }
-            catch (Exception ex) { Log.Error("Einstellungen laden", ex); }
+            catch (Exception ex) { Log.Error("Load settings", ex); }
         }
 
         public void Save()
@@ -172,11 +175,11 @@ namespace Glint
 
         public static string Pretty(string s)
         {
-            if (string.IsNullOrEmpty(s)) return L.T("Nicht belegt");
+            if (string.IsNullOrEmpty(s)) return L.T("Not set");
             s = System.Text.RegularExpressions.Regex.Replace(s, @"\bD(\d)\b", "$1");
             s = s.Replace("Return", "Enter").Replace("Escape", "Esc");
-            if (L.En) return s.Replace("PrintScreen", "PrtSc").Replace("Snapshot", "PrtSc").Replace("Delete", "Del");
-            return s.Replace("Ctrl", "Strg").Replace("Shift", "Umschalt").Replace("PrintScreen", "Druck").Replace("Snapshot", "Druck").Replace("Delete", "Entf");
+            return s.Replace("Ctrl", L.T("Ctrl")).Replace("Shift", L.T("Shift"))
+                .Replace("PrintScreen", L.T("PrtSc")).Replace("Snapshot", L.T("PrtSc")).Replace("Delete", L.T("Del"));
         }
 
         public static bool ParseKeys(string s, out Keys result)

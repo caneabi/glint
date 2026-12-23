@@ -34,9 +34,9 @@ namespace Glint
                 Value = c; ToHsv(c, out h, out s, out v); RebuildSquare(); Invalidate();
             };
             Controls.Add(hex);
-            var cancel = new PillButton(L.T("Abbrechen"), 110, 36) { BackColor = Ui.Bg, Location = new Point(Ui.S(Pad), Ui.S(ButtonTop)) };
+            var cancel = new PillButton(L.T("Cancel"), 110, 36) { BackColor = Ui.Bg, Location = new Point(Ui.S(Pad), Ui.S(ButtonTop)) };
             cancel.Changed = () => { DialogResult = DialogResult.Cancel; Close(); };
-            var ok = new PrimaryButton(L.T("Übernehmen"), Ui.S(150, 36)) { Location = new Point(Ui.S(W - Pad - 150), Ui.S(ButtonTop)) };
+            var ok = new PrimaryButton(L.T("Apply"), Ui.S(150, 36)) { Location = new Point(Ui.S(W - Pad - 150), Ui.S(ButtonTop)) };
             ok.Changed = () => { DialogResult = DialogResult.OK; Close(); };
             Controls.Add(cancel); Controls.Add(ok);
             RebuildSquare();

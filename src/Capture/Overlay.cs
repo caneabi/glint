@@ -155,22 +155,22 @@ namespace Glint
         List<Tuple<string, string, bool>> HintItems()
         {
             if (measure) return new List<Tuple<string, string, bool>> {
-                Tuple.Create("Esc", L.T("Schließen"), false), Tuple.Create(L.T("Klick"), L.T("Kopieren"), false), Tuple.Create(L.T("Ziehen"), L.T("Fläche messen"), false),
-                Tuple.Create("M", L.T("Zurück"), true) }.Take(measureOnly ? 3 : 4).ToList();
+                Tuple.Create("Esc", L.T("Close"), false), Tuple.Create(L.T("Click"), L.T("Copy"), false), Tuple.Create(L.T("Drag"), L.T("Measure area"), false),
+                Tuple.Create("M", L.T("Back"), true) }.Take(measureOnly ? 3 : 4).ToList();
             if (picker)
             {
                 var pick = new List<Tuple<string, string, bool>> {
-                    Tuple.Create("Esc", L.T("Abbrechen"), false), Tuple.Create(L.T("Klick"), L.T("Aufnehmen"), false), Tuple.Create(L.T("Ziehen"), "Palette", false), Tuple.Create(L.T("Pfeile"), L.T("Feinjustieren"), false) };
-                if (!pickOnly) pick.Add(Tuple.Create("Tab", L.T("Zurück"), true));
+                    Tuple.Create("Esc", L.T("Cancel"), false), Tuple.Create(L.T("Click"), L.T("Pick"), false), Tuple.Create(L.T("Drag"), L.T("Palette"), false), Tuple.Create(L.T("Arrows"), L.T("Nudge"), false) };
+                if (!pickOnly) pick.Add(Tuple.Create("Tab", L.T("Back"), true));
                 return pick;
             }
             var items = new List<Tuple<string, string, bool>> {
-                Tuple.Create("Esc", L.T("Abbrechen"), false),
-                Tuple.Create("W", "Snap", snap),
-                Tuple.Create("C", L.T("Fadenkreuz"), Settings.Current.Crosshair),
-                Tuple.Create("Tab", L.T("Farbwähler"), false),
-                Tuple.Create("M", L.T("Lineal"), false) };
-            if (dragging) items.Insert(1, Tuple.Create(L.T("Leertaste"), L.T("Verschieben"), moving));
+                Tuple.Create("Esc", L.T("Cancel"), false),
+                Tuple.Create("W", L.T("Snap"), snap),
+                Tuple.Create("C", L.T("Crosshair"), Settings.Current.Crosshair),
+                Tuple.Create("Tab", L.T("Color picker"), false),
+                Tuple.Create("M", L.T("Ruler"), false) };
+            if (dragging) items.Insert(1, Tuple.Create(L.T("Space"), L.T("Move"), moving));
             return items;
         }
 
