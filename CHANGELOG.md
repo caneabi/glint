@@ -1,0 +1,20 @@
+# Changelog
+
+## Nightly · Unreleased
+
+### Choose your language
+
+Glint now ships in English. To use German or Russian, open **Settings → General → Language** and click the download icon next to **Deutsch** or **Русский**. A spinner shows progress and a checkmark confirms the switch. Once downloaded, the translation works offline.
+
+If you used German in an earlier build, download it once after upgrading. **Auto** follows your Windows display language when the matching pack is installed. Missing translations appear in English.
+
+The language setting now covers text recognition messages too. Glint still uses Windows OCR, so changing the interface language leaves your Windows recognition languages alone.
+
+### Capture long pages
+
+Scrolling capture retries when it cannot line up two screenshots. If Glint still cannot find a reliable match, it warns you that the capture may be incomplete. This helps you spot missing content before sharing a screenshot. See [issue #4](https://github.com/caneabi/glint/issues/4).
+
+### Settings and app size
+
+- Settings stay aligned as you switch between short and long pages. The scrollbar matches the theme and leaves the content in place.
+- Glint compresses its vector icons when built. They retain the same detail at every display scale.
