@@ -10,6 +10,7 @@ namespace Glint
     {
         public const int CardX = Ui.Pad, CardY = 72, RowH = Ui.RowH, LabelW = 170;
         class Row { public string Label; public Control[] Right; public Control Stretch, Block; public float LabelWidth; public int H = RowH, Gap; }
+        internal SettingsViewport Viewport { get; set; }
         readonly string title, subtitle;
         readonly List<Row> rows = new List<Row>();
 

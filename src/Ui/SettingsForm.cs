@@ -54,7 +54,7 @@ namespace Glint
             StoreKeys();
             int page = current;
             SuspendLayout();
-            foreach (var old in pages) { var host = old.Parent; Controls.Remove(host); host.Dispose(); }
+            foreach (var old in pages) { var host = old.Viewport; Controls.Remove(host); host.Dispose(); }
             pages.Clear(); boxes.Clear(); previewBoxes.Clear(); panelBoxes.Clear(); destRecorders.Clear();
             BuildPages();
             SelectPage(page);
@@ -297,24 +297,15 @@ namespace Glint
                 pills[i] = pill;
             }
             uploadPage.AddRow(L.T("New"), pills);
-            if (uploadPage.Parent != null) Fit(uploadPage);
+            uploadPage.Viewport?.Fit();
         }
 
         SettingsPage NewPage(string title, Size size, string subtitle)
         {
-            // Each page scrolls inside its own host when it's taller than the window.
-            var host = new PassPanel { Location = new Point(Ui.S(SideW), Ui.S(TopH)), Size = size, AutoScroll = true, Visible = false };
-            var p = new SettingsPage(title, size, subtitle) { Location = Point.Empty };
-            host.Controls.Add(p);
+            var p = new SettingsPage(title, size, subtitle);
+            var host = new SettingsViewport(p) { Location = new Point(Ui.S(SideW), Ui.S(TopH)), Size = size, Visible = false };
             pages.Add(p); Controls.Add(host);
             return p;
-        }
-
-        static void Fit(SettingsPage p)
-        {
-            var host = p.Parent;
-            p.Height = Math.Max(p.ContentHeight, host.ClientSize.Height);
-            p.Width = host.ClientSize.Width;
         }
 
         // Global hotkeys and upload hotkeys share one pool, a key can only do one of them.
@@ -360,8 +351,8 @@ namespace Glint
         public void SelectPage(int i)
         {
             current = i;
-            for (int k = 0; k < pages.Count; k++) pages[k].Parent.Visible = k == i;
-            Fit(pages[i]);
+            for (int k = 0; k < pages.Count; k++) pages[k].Viewport.Visible = k == i;
+            pages[i].Viewport.Fit();
             Invalidate();
         }
 
@@ -369,7 +360,7 @@ namespace Glint
         {
             base.OnResize(e);
             closeRect = new Rectangle((int)(ClientSize.Width / Ui.F) - 42, 0, 42, TopH - 2);
-            foreach (var p in pages) { p.Parent.Size = new Size(ClientSize.Width - Ui.S(SideW), ClientSize.Height - Ui.S(TopH)); Fit(p); }
+            foreach (var p in pages) { p.Viewport.Size = new Size(ClientSize.Width - Ui.S(SideW), ClientSize.Height - Ui.S(TopH)); p.Viewport.Fit(); }
             Invalidate();
         }
 
