@@ -1,31 +1,29 @@
 # Changelog
 
-## Nightly · Unreleased
+## Nightly · 1.3.0 preview
 
-### Choose what happens after an area capture
+### Three ways to capture an area
 
-In **Settings → Shortcuts**, assign **Area → Clipboard** to copy a selection immediately or **Area → Editor** to start editing it. Both shortcuts start unassigned. Your existing **Area** shortcut still follows your usual capture settings. [#5](https://github.com/caneabi/glint/issues/5)
+Your usual **Area** shortcut still follows your capture settings. In **Settings → Shortcuts**, you can now assign two more keys independently. Both start unassigned. [#5](https://github.com/caneabi/glint/issues/5)
 
-### Update from Glint
+- **Area → Clipboard** copies the selection immediately so you can paste it into another app.
+- **Area → Editor** opens the selection for editing without showing a preview first.
 
-When you check for updates in Settings → Info, Glint now shows a message while it contacts GitHub.
+### Updates inside Glint
 
-Click an update notification to download the latest build from your selected channel. Glint checks the download and asks before restarting, so you can save your work first. Installed copies keep the previous version as a backup. Portable copies still open the GitHub release page.
+Installed copies can now download updates from the Stable or Nightly channel. Click the update notification to start the download. Glint verifies the file, keeps a backup of your previous version and asks before restarting. Choose **Later** to keep working.
 
-### Choose your language
+Use **Settings → Info** to check manually. Portable copies open the release page for a manual download.
 
-Glint now ships in English. To use German or Russian, open **Settings → General → Language** and click the download icon next to **Deutsch** or **Русский**. A spinner shows progress and a checkmark confirms the switch. Once downloaded, the translation works offline.
+### Languages
 
-If you used German in an earlier build, download it once after upgrading. **Auto** follows your Windows display language when the matching pack is installed. Missing translations appear in English.
+Glint ships in English. To use German or Russian, open **Settings → General → Language** and click the download icon beside **Deutsch** or **Русский**. The language changes immediately and works offline.
 
-The language setting now covers text recognition messages too. Glint still uses Windows OCR, so changing the interface language leaves your Windows recognition languages alone.
+**Upgrading from 1.2.0?** If you used German, download it once after upgrading. **Auto** follows your Windows display language when the matching pack is installed. Missing translations fall back to English. OCR messages follow your Glint language, while Windows still handles text recognition.
 
-### Capture long pages
+### Capture and interface fixes
 
-Scrolling capture retries when it cannot line up two screenshots. If Glint still cannot find a reliable match, it warns you that the capture may be incomplete. This helps you spot missing content before sharing a screenshot. See [issue #4](https://github.com/caneabi/glint/issues/4).
-
-### Settings and app size
-
-- Switching settings tabs now draws the new page and its controls together to reduce flicker.
-- Settings stay aligned as you switch between short and long pages. The scrollbar matches the theme and leaves the content in place.
-- Glint compresses its vector icons when built. They retain the same detail at every display scale.
+- Scrolling capture retries when two frames do not line up. If it still cannot find a reliable match, Glint warns you that the screenshot may be incomplete. [#4](https://github.com/caneabi/glint/issues/4)
+- Fixed a problem that could turn captures of Glint’s own windows white.
+- Settings pages stay aligned when a scrollbar appears. Switching tabs draws the new page and its controls together to reduce flicker.
+- Translucent windows redraw faster and use Windows 11 corner rounding. Vector icons take up less space in the executable without losing detail.

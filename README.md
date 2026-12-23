@@ -12,7 +12,7 @@
   <a href="https://github.com/caneabi/glint/releases/latest"><img src="https://img.shields.io/github/v/release/caneabi/glint?label=stable&amp;color=2563eb" alt="Latest stable version"></a>
   <a href="https://github.com/caneabi/glint/releases"><img src="https://img.shields.io/github/downloads/caneabi/glint/total?color=16866b" alt="Total downloads"></a>
   <img src="https://img.shields.io/badge/Windows-x64-2563eb" alt="Windows x64">
-  <img src="https://img.shields.io/badge/EXE-~370%20KB-555b68" alt="EXE size around 370 KB">
+  <img src="https://img.shields.io/badge/EXE-~360%20KB-555b68" alt="EXE size around 360 KB">
 </p>
 
 <p align="center">
@@ -55,8 +55,6 @@ Press <kbd>Print Screen</kbd> and drag to capture an area. Copy it straight to t
 </table>
 
 ## Installation
-
-For the changes described here, use the [nightly build](https://github.com/caneabi/glint/releases/tag/nightly) once published. The stable release may have different features.
 
 1. Download `Glint.exe` from the [latest stable release](https://github.com/caneabi/glint/releases/latest).
 2. Run it from any folder or choose to install it on first launch. The executable is unsigned, so Windows SmartScreen may show a warning.
