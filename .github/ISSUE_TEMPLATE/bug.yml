@@ -2,6 +2,20 @@ name: Bug report
 description: Tell us what went wrong in Glint.
 labels: [bug]
 body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of Glint?
+      options:
+        - Screen capture and OCR
+        - Editor
+        - Keyboard shortcuts
+        - Interface and settings
+        - Uploads and sharing
+        - Installation and updates
+        - Other / Not sure
+    validations:
+      required: true
   - type: textarea
     id: problem
     attributes:

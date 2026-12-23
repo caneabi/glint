@@ -2,6 +2,20 @@ name: Feature request
 description: Suggest a new feature or an improvement to Glint.
 labels: [enhancement]
 body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of Glint?
+      options:
+        - Screen capture and OCR
+        - Editor
+        - Keyboard shortcuts
+        - Interface and settings
+        - Uploads and sharing
+        - Installation and updates
+        - Other / Not sure
+    validations:
+      required: true
   - type: textarea
     id: goal
     attributes:
