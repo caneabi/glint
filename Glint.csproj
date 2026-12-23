@@ -7,14 +7,21 @@
     <Version>1.2.0</Version>
     <ApplicationIcon Condition="Exists('assets\glint.ico')">assets\glint.ico</ApplicationIcon>
     <RootNamespace>Glint</RootNamespace>
-    <Configurations>Debug;Release;Test</Configurations>
+    <Configurations>Debug;Release;Test;Checks</Configurations>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <PlatformTarget>x64</PlatformTarget>
     <DebugType>none</DebugType>
     <Optimize Condition="'$(Configuration)' != 'Debug'">true</Optimize>
     <DefineConstants Condition="'$(Configuration)' == 'Test'">$(DefineConstants);SELFTEST</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Checks'">
+    <DefineConstants>$(DefineConstants);CHECKS</DefineConstants>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Glint.Checks</AssemblyName>
+    <StartupObject>Glint.Regression</StartupObject>
+  </PropertyGroup>
   <ItemGroup>
+    <Compile Include="checks\Regression.cs" Condition="'$(Configuration)' == 'Checks'" />
     <EmbeddedResource Include="$(IntermediateOutputPath)lucide.deflate" LogicalName="Glint.Lucide" />
     <None Update="assets\lucide.paths" CopyToOutputDirectory="PreserveNewest" Condition="'$(Configuration)' == 'Checks'" />
     <LanguagePack Include="languages\*.json" Exclude="languages\en.json" />
