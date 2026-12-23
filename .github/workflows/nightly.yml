@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: nightly
+          ref: refs/heads/nightly
       - name: Skip if nothing changed
         id: check
         shell: pwsh
@@ -35,6 +35,17 @@ jobs:
           dotnet build Glint.csproj -c Release
           Copy-Item bin/Release/net48/Glint.exe Glint.exe
           (Get-FileHash Glint.exe -Algorithm SHA256).Hash.ToLower() + "  Glint.exe" | Out-File -Encoding ascii Glint.exe.sha256
+      - name: Prepare release notes
+        if: steps.check.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          $full = git rev-parse HEAD
+          $sha = $full.Substring(0, 7)
+          $notes = "This is a preview build of Glint. You may encounter bugs. Built from [$sha](https://github.com/$env:GITHUB_REPOSITORY/commit/$full)."
+          $log = Get-Content CHANGELOG.md -Raw -Encoding utf8
+          $section = [regex]::Match($log, '(?ms)^## Nightly\b[^\n]*\n(.*?)(?=^## |\z)').Groups[1].Value.Trim()
+          if (!$section) { throw 'Missing Nightly section in CHANGELOG.md' }
+          "$notes`n`n## What's new`n`n$section" | Set-Content nightly-notes.md -Encoding utf8NoBOM
       - name: Publish
         if: steps.check.outputs.skip != 'true'
         shell: pwsh
@@ -43,4 +54,4 @@ jobs:
         run: |
           gh release delete nightly --cleanup-tag --yes 2>$null
           $LASTEXITCODE = 0
-          gh release create nightly Glint.exe Glint.exe.sha256 --prerelease --target "${{ steps.check.outputs.full }}" --title "Nightly ${{ steps.check.outputs.sha }}" --notes "Built from ${{ steps.check.outputs.full }}. Can break."
+          gh release create nightly Glint.exe Glint.exe.sha256 --prerelease --target "${{ steps.check.outputs.full }}" --title "Nightly ${{ steps.check.outputs.sha }}" --notes-file nightly-notes.md
