@@ -1,6 +1,8 @@
 import math, os, re, sys
 import xml.etree.ElementTree as ET
 src, out = sys.argv[1], sys.argv[2]
+if not out.endswith('.paths'):
+    sys.exit('Usage: python tools/gen_icons.py SVG_DIRECTORY assets/lucide.paths')
 
 def arc(x1, y1, rx, ry, phi, fa, fs, x2, y2):
     if rx == 0 or ry == 0 or (x1 == x2 and y1 == y2):
@@ -105,9 +107,7 @@ for fn in sorted(os.listdir(src)):
     cmds = []
     for el in root: cmds += shape(el)
     s = ' '.join(c[0] + ' ' + ' '.join(f'{v:.3f}'.rstrip('0').rstrip('.') for v in c[1:]) for c in cmds)
-    rows.append(f'            {{"{fn[:-4]}", "{s}"}},')
-with open(out, 'w', encoding='utf-8') as fh:
-    fh.write('// Erzeugt aus Lucide-Icons (lucide-static 0.468.0, https://lucide.dev), ISC-Lizenz,\n// Copyright (c) Lucide Contributors; Teile (c) Cole Bemis (Feather, MIT).\nusing System.Collections.Generic;\n\nnamespace Glint\n{\n    static class IconData\n    {\n        public static readonly Dictionary<string, string> Paths = new Dictionary<string, string> {\n')
-    fh.write('\n'.join(rows))
-    fh.write('\n        };\n    }\n}\n')
-print(len(rows), 'Icons')
+    rows.append(f'{fn[:-4]} {s.rstrip()}')
+with open(out, 'w', encoding='ascii', newline='\n') as fh:
+    fh.write('\n'.join(rows) + '\n')
+print(len(rows), 'icons')
