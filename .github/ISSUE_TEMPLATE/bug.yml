@@ -1,0 +1,48 @@
+name: Bug report
+description: Tell us what went wrong in Glint.
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: What did you expect instead? A screenshot or short recording can help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Mention the app you were capturing, the hotkey or capture mode you used, and how often it happens.
+      placeholder: |
+        1. Open a long page in Firefox.
+        2. Start a scrolling capture on the left monitor.
+        3. Stop halfway down the page.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Which versions of Glint and Windows are you using?
+      description: Check Settings → Info in Glint. Include the short commit ID for Nightly if shown.
+      placeholder: Glint 1.2.0 Nightly (de33175), installed, Windows 11 24H2
+    validations:
+      required: true
+  - type: textarea
+    id: displays
+    attributes:
+      label: How are your monitors set up?
+      description: For capture or display issues, include resolution, scaling, position and which screen is affected. Mention HDR or rotation if relevant.
+      placeholder: |
+        Left — 1080 × 1920 at 100%, portrait. The issue happens here.
+        Right — 2560 × 1440 at 125%, main display.
+  - type: textarea
+    id: crash
+    attributes:
+      label: Did Glint crash?
+      description: |
+        If it crashed, please paste the error and the lines that follow it from Settings → Info → Open logs.
+        If Glint won't start, open `%APPDATA%\Glint\logs\glint.log` with Win + R.
+        Issues are public. Remove names, private paths, links and access tokens before posting.
+      placeholder: Paste the log entry from the time of the crash. If the log is empty, tell us when it happened.
+      render: text
