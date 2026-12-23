@@ -1,6 +1,10 @@
 # Changelog
 
-## Nightly · 1.3.0 preview
+## Nightly · Unreleased
+
+Scrolling capture now checks multiple parts of the page for matching content. Fixed sidebars now appear once instead of repeating down the screenshot. Changing sidebars and highlighted search results are less likely to cut a capture short or cause missing rows. [#4](https://github.com/caneabi/glint/issues/4)
+
+## 1.3.0 · 2026-12-23
 
 ### Three ways to capture an area
 
