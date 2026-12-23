@@ -16,19 +16,30 @@ namespace Glint
     class Settings
     {
         public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Glint");
-#if SELFTEST
+#if SELFTEST || CHECKS
         public static string FileOverride;
         static string FilePath { get { return FileOverride ?? Path.Combine(Dir, "settings.ini"); } }
 #else
         static readonly string FilePath = Path.Combine(Dir, "settings.ini");
 #endif
         public static readonly Dictionary<string, string> Labels = new Dictionary<string, string> {
-            {"Fullscreen","Fullscreen"},{"Area","Area"},{"Window","Pick window"},{"ActiveWindow","Active window"},
+            {"Fullscreen","Fullscreen"},{"Area","Area"},
+            {"AreaCopy","Area → Clipboard"},{"AreaEditor","Area → Editor"},
+            {"Window","Pick window"},{"ActiveWindow","Active window"},
             {"Ocr","Recognize text (OCR)"},{"Scrolling","Scrolling capture"},{"Repeat","Repeat area"},{"Delayed","Fullscreen in 3 s"},{"Upload","Upload area"},{"Color","Pick color"},{"Measure","Measure screen"}};
         public Dictionary<string, string> Hotkeys = new Dictionary<string, string> {
-            {"Fullscreen","Ctrl+Shift+D1"},{"Area","PrintScreen"},{"Window","Ctrl+Shift+D3"},{"ActiveWindow","Ctrl+Shift+D4"},
+            {"Fullscreen","Ctrl+Shift+D1"},{"Area","PrintScreen"},
+            {"AreaCopy",""},{"AreaEditor",""},
+            {"Window","Ctrl+Shift+D3"},{"ActiveWindow","Ctrl+Shift+D4"},
             {"Ocr","Ctrl+Shift+D5"},{"Scrolling","Ctrl+Shift+D6"},{"Repeat","Ctrl+Shift+D7"},{"Delayed","Ctrl+Shift+D8"},{"Upload",""},{"Color","Ctrl+Shift+D9"},{"Measure","Ctrl+Shift+D0"}};
         public string SaveDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Glint");
+        public string AfterCapture(string action)
+        {
+            if (action == "AreaCopy") return "copy";
+            if (action == "AreaEditor") return "editor";
+            return After;
+        }
+
         public string After = "thumbnail"; // editor | copy | thumbnail
         public bool Snap = true, Freeze = true, Crosshair = false;
         public int JpegQuality = 92, OutputScale = 100;

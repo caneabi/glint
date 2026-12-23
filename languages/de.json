@@ -297,6 +297,8 @@
   "Version ": "Version ",
   "Fullscreen": "Vollbild",
   "Area": "Bereich",
+  "Area → Clipboard": "Bereich → Zwischenablage",
+  "Area → Editor": "Bereich → Editor",
   "Pick window": "Fenster wählen",
   "Active window": "Aktives Fenster",
   "Recognize text (OCR)": "Text erkennen (OCR)",

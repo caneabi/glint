@@ -297,6 +297,8 @@
   "Version ": "Версия ",
   "Fullscreen": "Весь экран",
   "Area": "Область",
+  "Area → Clipboard": "Область → Буфер обмена",
+  "Area → Editor": "Область → Редактор",
   "Pick window": "Выбрать окно",
   "Active window": "Активное окно",
   "Recognize text (OCR)": "Распознать текст (OCR)",

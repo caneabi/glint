@@ -61,6 +61,7 @@ For the changes described here, use the [nightly build](https://github.com/canea
 1. Download `Glint.exe` from the [latest stable release](https://github.com/caneabi/glint/releases/latest).
 2. Run it from any folder or choose to install it on first launch. The executable is unsigned, so Windows SmartScreen may show a warning.
 3. Open **Settings → General** to choose your language and update channel.
+4. Optionally, assign **Area → Clipboard** and **Area → Editor** in **Settings → Shortcuts** to bypass your usual capture setting for a single screenshot.
 
 The [nightly build](https://github.com/caneabi/glint/releases/tag/nightly) includes work in progress and may be unstable. Automatic checks only notify you. Click the update notice to download the new version. Installed copies verify the download against GitHub’s SHA-256 digest and ask before restarting. If you run Glint outside its installation folder, the notice opens the release page for a manual download.
 

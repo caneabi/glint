@@ -2,6 +2,10 @@
 
 ## Nightly · Unreleased
 
+### Choose what happens after an area capture
+
+In **Settings → Shortcuts**, assign **Area → Clipboard** to copy a selection immediately or **Area → Editor** to start editing it. Both shortcuts start unassigned. Your existing **Area** shortcut still follows your usual capture settings. [#5](https://github.com/caneabi/glint/issues/5)
+
 ### Update from Glint
 
 When you check for updates in Settings → Info, Glint now shows a message while it contacts GitHub.

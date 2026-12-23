@@ -297,6 +297,8 @@
   "Version ": "Version ",
   "Fullscreen": "Fullscreen",
   "Area": "Area",
+  "Area → Clipboard": "Area → Clipboard",
+  "Area → Editor": "Area → Editor",
   "Pick window": "Pick window",
   "Active window": "Active window",
   "Recognize text (OCR)": "Recognize text (OCR)",

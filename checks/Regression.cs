@@ -116,6 +116,43 @@ namespace Glint
             catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
         }
 
+        static void AreaShortcuts()
+        {
+            var original = Settings.Current;
+            string file = Path.GetTempFileName();
+            Settings.FileOverride = file;
+            try
+            {
+                File.WriteAllText(file, "hotkey.Area=Ctrl+Shift+A");
+                Settings.Current = new Settings();
+                Settings.Load();
+                var s = Settings.Current;
+                Check(s.Hotkeys["Area"] == "Ctrl+Shift+A" && s.Hotkeys["AreaCopy"] == "" &&
+                    s.Hotkeys["AreaEditor"] == "", "Keep existing area key and leave direct actions unassigned");
+                s.Hotkeys["AreaCopy"] = "PrintScreen";
+                s.Hotkeys["AreaEditor"] = "Shift+PrintScreen";
+                s.Save();
+                Settings.Current = new Settings();
+                Settings.Load();
+                s = Settings.Current;
+                Check(s.Hotkeys["Area"] == "Ctrl+Shift+A" && s.Hotkeys["AreaCopy"] == "PrintScreen" &&
+                    s.Hotkeys["AreaEditor"] == "Shift+PrintScreen", "Save three independent area shortcuts");
+                foreach (string mode in new[] { "copy", "editor", "thumbnail" })
+                {
+                    s.After = mode;
+                    Check(s.AfterCapture("AreaCopy") == "copy" && s.AfterCapture("AreaEditor") == "editor" &&
+                        s.AfterCapture("Area") == mode && s.AfterCapture(null) == mode && s.After == mode,
+                        "Direct area actions preserve " + mode);
+                }
+            }
+            finally
+            {
+                Settings.Current = original;
+                Settings.FileOverride = null;
+                File.Delete(file);
+            }
+        }
+
         static void Updates()
         {
             string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
@@ -144,6 +181,7 @@ namespace Glint
 
         static void Run()
         {
+            AreaShortcuts();
             Updates();
             var originals = File.ReadAllLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", "lucide.paths"));
             Check(originals.Length == IconData.Paths.Count, "All vector icons present");

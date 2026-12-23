@@ -236,20 +236,28 @@ namespace Glint
             switch (a)
             {
                 case "Upload": UploadTo(Uploader.Active); break;
-                case "Fullscreen": Deliver(Imaging.Grab(Screen.FromPoint(Cursor.Position).Bounds), false); break;
+                case "Fullscreen": Deliver(Imaging.Grab(Screen.FromPoint(Cursor.Position).Bounds)); break;
                 case "Delayed":
                     Toast.Show(L.T("Capturing in 3 seconds…"), 1200);
                     Later(3000, () => Run("Fullscreen"));
                     break;
                 case "ActiveWindow":
                     var r = Native.WindowBounds(Native.GetForegroundWindow());
-                    if (r.Width > 0) Deliver(Imaging.GrabWindow(Native.GetForegroundWindow()), false);
+                    if (r.Width > 0) Deliver(Imaging.GrabWindow(Native.GetForegroundWindow()));
                     break;
                 case "Repeat":
-                    if (lastArea.Width > 0) Deliver(Imaging.Grab(lastArea), true); else Run("Area");
+                    if (lastArea.Width > 0) Deliver(Imaging.Grab(lastArea)); else Run("Area");
                     break;
-                case "Area": Select(false, r2 => { lastArea = r2.Item1; Deliver(r2.Item2, true); }); break;
-                case "Window": Select(true, r2 => Deliver(r2.Item2, false)); break;
+                case "Area":
+                case "AreaCopy":
+                case "AreaEditor":
+                    Select(false, capture =>
+                    {
+                        lastArea = capture.Item1;
+                        Deliver(capture.Item2, a);
+                    });
+                    break;
+                case "Window": Select(true, r2 => Deliver(r2.Item2)); break;
                 case "Ocr": Select(false, r2 => OcrAndCopy(r2.Item2)); break;
                 case "Measure":
                     if (Overlay.Active) break;
@@ -309,15 +317,14 @@ namespace Glint
             Toast.Show(L.T("Scrolling starts, Esc stops"), 900);
             await Task.Delay(1100);
             var result = await ScrollCapture.Run(r, Settings.Current.MaxScroll);
-            if (result.Image != null) Deliver(result.Image, false);
+            if (result.Image != null) Deliver(result.Image);
             if (result.Incomplete) Toast.Show(L.T("Capture incomplete: could not align images."), 4500);
         }
 
-        void Deliver(Bitmap b, bool area)
+        void Deliver(Bitmap b, string action = null)
         {
-            string afterMode = Settings.Current.After;
-            if (afterMode != "copy") Sounds.Play(Sounds.Kind.Screenshot);
-            string after = Settings.Current.After;
+            string after = Settings.Current.AfterCapture(action);
+            if (after != "copy") Sounds.Play(Sounds.Kind.Screenshot);
             if (after == "copy") { Imaging.Copy(b); b.Dispose(); Toast.Show(L.T("Copied to clipboard")); return; }
             if (after == "thumbnail") { new FloatingPreview(b).Show(); return; }
             new Editor(b).Show();
