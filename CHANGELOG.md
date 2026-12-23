@@ -16,5 +16,6 @@ Scrolling capture retries when it cannot line up two screenshots. If Glint still
 
 ### Settings and app size
 
+- Switching settings tabs now draws the new page and its controls together to reduce flicker.
 - Settings stay aligned as you switch between short and long pages. The scrollbar matches the theme and leaves the content in place.
 - Glint compresses its vector icons when built. They retain the same detail at every display scale.

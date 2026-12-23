@@ -27,6 +27,16 @@ namespace Glint
         Rectangle closeRect;
         int current, hoverItem = -1; bool hoverClose;
 
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.ExStyle |= 0x02000000; // WS_EX_COMPOSITED buffers the page and its child controls together.
+                return cp;
+            }
+        }
+
         public SettingsForm()
         {
             Icon = Brand.AppIcon;
@@ -60,13 +70,12 @@ namespace Glint
             SuspendLayout();
             foreach (var old in pages) { var host = old.Viewport; Controls.Remove(host); host.Dispose(); }
             pages.Clear(); boxes.Clear(); previewBoxes.Clear(); panelBoxes.Clear(); destRecorders.Clear();
-            BuildPages();
-            SelectPage(page);
+            BuildPages(page);
             ResumeLayout();
             if (Tray.Instance != null) Tray.Instance.RefreshMenu();
         }
 
-        void BuildPages()
+        void BuildPages(int initialPage = 0)
         {
             Text = L.T("Glint settings");
             PageNames = new[] { L.T("General"), L.T("Capture"), L.T("Shortcuts"), L.T("Floating window"), L.T("Sounds"), L.T("Output"), L.T("Upload"), L.T("Appearance"), L.T("Info") };
@@ -199,7 +208,7 @@ namespace Glint
             quit.Changed = () => { Close(); if (Tray.Instance != null) Tray.Instance.Quit(); };
             p.AddRow(L.T("Quit Glint"), quit);
 
-            SelectPage(0);
+            SelectPage(initialPage);
         }
 
         SettingsPage uploadPage;
@@ -354,9 +363,12 @@ namespace Glint
 
         public void SelectPage(int i)
         {
+            var next = pages[i].Viewport;
+            next.Fit();
+            next.BringToFront();
+            next.Visible = true;
+            if (current != i) pages[current].Viewport.Visible = false;
             current = i;
-            for (int k = 0; k < pages.Count; k++) pages[k].Viewport.Visible = k == i;
-            pages[i].Viewport.Fit();
             Invalidate();
         }
 

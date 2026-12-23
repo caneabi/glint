@@ -269,6 +269,24 @@ namespace Glint
                 SettingsForm.NoSave = true;
                 using (var form = new SettingsForm())
                 {
+                    form.StartPosition = FormStartPosition.Manual;
+                    form.Location = new Point(-10000, -10000);
+                    form.Show();
+                    var previous = (SettingsViewport)form.Controls[0];
+                    bool gap = false;
+                    previous.VisibleChanged += delegate
+                    {
+                        if (!previous.Visible && !form.Controls[0].Visible) gap = true;
+                    };
+                    foreach (int index in new[] { 1, 7, 2, 0, 8, 3 })
+                    {
+                        form.SelectPage(index);
+                        form.Update();
+                        int visible = 0;
+                        foreach (Control host in form.Controls) if (host.Visible) visible++;
+                        if (visible != 1 || !form.Controls[0].Visible) throw new Exception("Settings page visibility");
+                    }
+                    Check(!gap && !previous.Visible, "Settings switch without an empty viewport");
                     L.Load("ru", fr, dir);
                     form.Relocalize();
                     Check(form.Text == "Настройки Glint", "Rebuild settings in Russian");
