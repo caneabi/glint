@@ -69,13 +69,13 @@ namespace Glint
 
         public static byte[] Encode(Bitmap b, out string ext, out string mime)
         {
-            var f = Settings.Current.Format;
-            if (f == "auto") f = Imaging.LooksPhotographic(b) ? "jpg" : "png";
-            ext = f == "jpg" ? ".jpg" : f == "webp" ? ".webp" : ".png";
-            mime = f == "jpg" ? "image/jpeg" : f == "webp" ? "image/webp" : "image/png";
-            string temp = Imaging.TempFile(ext);
-            try { Imaging.SaveFile(b, temp); return File.ReadAllBytes(temp); }
-            finally { try { File.Delete(temp); } catch (IOException) { } }
+            ext = Imaging.Extension(b);
+            mime = ext == ".jpg" ? "image/jpeg" : ext == ".webp" ? "image/webp" : "image/png";
+            using (var stream = new MemoryStream())
+            {
+                Imaging.Encode(b, stream, ext);
+                return stream.ToArray();
+            }
         }
 
         internal static Task<(string Link, string Deletion)> TestAsync(Destination probe)

@@ -194,8 +194,21 @@ namespace Glint
         static int Main(string[] args)
         {
             if (args.Length != 0) return VerifyRelease(args);
-            try { Run(); return 0; }
-            catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+            // Use the tray app's message loop so async continuations run on the UI thread.
+            int result = 0;
+            using (var context = new ApplicationContext())
+            {
+                void RunOnIdle(object sender, EventArgs e)
+                {
+                    Application.Idle -= RunOnIdle;
+                    try { Run(); }
+                    catch (Exception ex) { Console.Error.WriteLine(ex); result = 1; }
+                    finally { context.ExitThread(); }
+                }
+                Application.Idle += RunOnIdle;
+                Application.Run(context);
+            }
+            return result;
         }
 
         static void AreaShortcuts()
@@ -381,6 +394,7 @@ namespace Glint
             CaptureChecks();
             Updates();
             UploadChecks();
+            OutputChecks();
             Uploads();
             var originals = File.ReadAllLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", "lucide.paths"));
             Check(originals.Length == IconData.Paths.Count, "All vector icons present");

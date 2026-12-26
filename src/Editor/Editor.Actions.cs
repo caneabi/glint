@@ -163,7 +163,7 @@ namespace Glint
             if (o == null)
             {
                 MenuKit.Popup(screen,
-                    MenuKit.Item(L.T("Copy"), CopyImage, "copy"), MenuKit.Item(L.T("Save"), Save, "save"), MenuKit.Item(L.T("Save as…"), SaveAs),
+                    MenuKit.Item(L.T("Copy"), CopyImage, "copy"), MenuKit.Item(L.T("Save"), () => Save(), "save"), MenuKit.Item(L.T("Save as…"), SaveAs),
                     new ToolStripSeparator(),
                     MenuKit.Item(L.T("Pin"), () => { new PinWindow(Export()).Show(); Close(); }, "pin"),
                     MenuKit.Item(L.T("Upload"), () => RunUpload(Uploader.Active), "cloud-upload"),
@@ -213,42 +213,43 @@ namespace Glint
             doc.Push(); a(sel); Recompose();
         }
 
-        void CopyImage()
+        async void CopyImage()
         {
+            if (Busy("copy")) return;
+            Effect("copy", ButtonFx.State.Busy);
             try
             {
-                using (var b = Export()) Imaging.Copy(b);
-                Effect("copy", ButtonFx.State.Done);
+                using (var b = Export()) await ImageOutput.CopyAsync(b);
+                if (!IsDisposed) Effect("copy", ButtonFx.State.Done);
             }
             catch (Exception ex)
             {
                 Log.Error("Copy", ex);
-                Effect("copy", ButtonFx.State.Fail, L.T("Copy failed"));
+                if (!IsDisposed) Effect("copy", ButtonFx.State.Fail, L.T("Copy failed"));
             }
         }
 
-        void Save()
+        async void Save(string path = null)
         {
+            if (Busy("save")) return;
+            Effect("save", ButtonFx.State.Busy);
             try
             {
-                using (var b = Export())
-                {
-                    var f = Imaging.QuickSave(b);
-                    Effect("save", ButtonFx.State.Done, L.T("Saved: ") + Path.GetFileName(f));
-                }
+                using (var b = Export()) path = await ImageOutput.SaveAsync(b, path);
+                if (!IsDisposed) Effect("save", ButtonFx.State.Done, L.T("Saved: ") + Path.GetFileName(path));
             }
             catch (Exception ex)
             {
                 Log.Error("Save", ex);
-                Effect("save", ButtonFx.State.Fail, L.T("Save failed"));
+                if (!IsDisposed) Effect("save", ButtonFx.State.Fail, L.T("Save failed"));
             }
         }
 
         void SaveAs()
         {
+            if (Busy("save")) return;
             using (var d = new SaveFileDialog { Filter = "PNG|*.png|JPEG|*.jpg|WebP|*.webp", FileName = FileNames.ForSave(doc.Base.Width, doc.Base.Height), InitialDirectory = Settings.Current.SaveDir })
-                if (d.ShowDialog() == DialogResult.OK)
-                    using (var b = Export()) Imaging.SaveFile(b, d.FileName);
+                if (d.ShowDialog() == DialogResult.OK) Save(d.FileName);
         }
 
         void DragOut()

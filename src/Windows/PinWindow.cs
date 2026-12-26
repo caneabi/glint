@@ -37,7 +37,7 @@ namespace Glint
             Location = new Point(wa.X + (wa.Width - Width) / 2, wa.Y + (wa.Height - Height) / 2);
             var m = new ContextMenuStrip();
             MenuKit.Style(m, false);
-            m.Items.Add(L.T("Copy"), null, delegate { Imaging.Copy(img); });
+            m.Items.Add(L.T("Copy"), null, delegate { CopyImage(); });
             m.Items.Add(L.T("Open in editor"), null, delegate { OpenEditor(); });
             foreach (var o in new[] { 100, 75, 50, 25 }) { int v = o; m.Items.Add(L.T("Opacity ") + v + " %", null, delegate { Opacity = v / 100.0; }); }
             m.Items.Add(L.T("Close"), null, delegate { Close(); });
@@ -52,7 +52,19 @@ namespace Glint
         public Bitmap CurrentImage() { return img; }
         public int Percent { get { return (int)Math.Round(scale * 100); } }
         public void SetTip(string t, string key) { tip = t; tipKey = key; Invalidate(); }
-        public void CopyImage() { Imaging.Copy(img); Toast.Show(L.T("Copied to clipboard")); }
+        bool copying;
+        public async void CopyImage()
+        {
+            if (copying) return;
+            copying = true;
+            try
+            {
+                await ImageOutput.CopyAsync(img, shared: true);
+                Toast.Show(L.T("Copied to clipboard"));
+            }
+            catch (Exception ex) { Toast.Error(L.T("Copy failed"), "Copy", ex); }
+            finally { copying = false; }
+        }
         Point BarPos { get { return new Point(Right - 10 - bar.Width + PinBar.Margin2, Top + 10 - PinBar.Margin2); } }
 
         void SyncBar()

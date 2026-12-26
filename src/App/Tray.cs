@@ -54,9 +54,14 @@ namespace Glint
             if (old != null) old.Dispose();
         }
 
-        public void Quit()
+        bool quitting;
+        public async void Quit()
         {
+            if (quitting) return;
+            quitting = true;
             icon.Visible = false;
+            SuspendHotkeys();
+            await ImageOutput.WhenIdle;
             ExitThread();
         }
 
@@ -165,7 +170,7 @@ namespace Glint
                 using (var w = new SetupWizard())
                 {
                     w.ShowDialog();
-                    if (w.Relaunch) { RelaunchRequested = true; icon.Visible = false; ExitThread(); }
+                    if (w.Relaunch) { RelaunchRequested = true; Quit(); }
                 }
             }
             finally { if (!RelaunchRequested) RegisterAll(); }
@@ -321,11 +326,23 @@ namespace Glint
             if (result.Incomplete) Toast.Show(L.T("Capture incomplete: could not align images."), 4500);
         }
 
-        void Deliver(Bitmap b, string action = null)
+        async void Deliver(Bitmap b, string action = null)
         {
             string after = Settings.Current.AfterCapture(action);
             if (after != "copy") Sounds.Play(Sounds.Kind.Screenshot);
-            if (after == "copy") { Imaging.Copy(b); b.Dispose(); Toast.Show(L.T("Copied to clipboard")); return; }
+            if (after == "copy")
+            {
+                try { await ImageOutput.CopyAsync(b); }
+                catch (Exception ex)
+                {
+                    new FloatingPreview(b).Show();
+                    Toast.Error(L.T("Copy failed"), "Copy", ex);
+                    return;
+                }
+                b.Dispose();
+                Toast.Show(L.T("Copied to clipboard"));
+                return;
+            }
             if (after == "thumbnail") { new FloatingPreview(b).Show(); return; }
             new Editor(b).Show();
         }

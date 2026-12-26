@@ -5,6 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Glint
@@ -160,7 +161,7 @@ namespace Glint
             base.OnGiveFeedback(e);
         }
 
-        internal async System.Threading.Tasks.Task UploadAsync(Destination destination)
+        internal async Task UploadAsync(Destination destination)
         {
             if (busy || IsDisposed) return;
             busy = true;
@@ -171,14 +172,38 @@ namespace Glint
             finally { busy = false; }
         }
 
+        internal async Task OutputAsync(bool copy)
+        {
+            if (busy || IsDisposed) return;
+            busy = true;
+            try
+            {
+                if (copy)
+                {
+                    await ImageOutput.CopyAsync(img, shared: true);
+                    Toast.Show(L.T("Copied to clipboard"));
+                }
+                else
+                {
+                    string path = await ImageOutput.SaveAsync(img, shared: true);
+                    Toast.Show(L.T("Saved: ") + Path.GetFileName(path));
+                }
+                if (!IsDisposed) Close();
+            }
+            catch (Exception ex)
+            {
+                Toast.Error(copy ? L.T("Copy failed") : L.T("Save failed"), copy ? "Copy" : "Save", ex);
+            }
+            finally { busy = false; }
+        }
+
         void Run(string id)
         {
             if (ghost != null || IsDisposed || (busy && id != "close")) return;
             switch (id)
             {
                 case "edit": handedOff = true; new Editor(img).Show(); Close(); break;
-                case "copy": Imaging.Copy(img); Toast.Show(L.T("Copied to clipboard")); Close(); break;
-                case "save": Toast.Show(L.T("Saved: ") + Path.GetFileName(Imaging.QuickSave(img))); Close(); break;
+                case "copy": case "save": _ = OutputAsync(id == "copy"); break;
                 case "upload": _ = UploadAsync(Uploader.Active); break;
                 case "ocr": handedOff = true; Tray.Instance.OcrAndCopy(img); Close(); break;
                 case "pin": handedOff = true; new PinWindow(img).Show(); Close(); break;

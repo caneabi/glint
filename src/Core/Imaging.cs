@@ -238,67 +238,17 @@ namespace Glint
             return r;
         }
 
-        // Bigger images are encoded off the UI thread.
-        const long LargeImage = 8000000;
-        static bool IsLarge(Bitmap b) { return (long)b.Width * b.Height > LargeImage; }
-        static Bitmap Clone(Bitmap b) { return Crop(b, new Rectangle(0, 0, b.Width, b.Height)); }
-
-        static async void CopyLarge(Bitmap own)
-        {
-            Bitmap s = null;
-            try
-            {
-                MemoryStream ms = null;
-                await Task.Run(() => { s = Scaled(own); ms = new MemoryStream(); s.Save(ms, ImageFormat.Png); });
-                CopyEncoded(s, ms);
-                Sounds.Play(Sounds.Kind.Copy);
-            }
-            catch (Exception ex) { Toast.Error(L.T("Copy failed"), "Copy", ex); }
-            finally { if (s != null && s != own) s.Dispose(); own.Dispose(); }
-        }
-
-        static async void SaveLarge(Bitmap own, string path)
-        {
-            try { await Task.Run(() => SaveFile(own, path)); }
-            catch (Exception ex)
-            {
-                try { File.Delete(path); } catch (IOException) { }
-                Toast.Error(L.T("Save failed"), "Save", ex);
-            }
-            finally { own.Dispose(); }
-        }
-
-        public static void Copy(Bitmap b)
-        {
-            if (IsLarge(b)) { CopyLarge(Clone(b)); return; }
-            var s = Scaled(b);
-            try { CopyRaw(s); } finally { if (s != b) s.Dispose(); }
-            Sounds.Play(Sounds.Kind.Copy);
-        }
-
         public static string SaveFile(Bitmap b, string path)
         {
-            var s = Scaled(b);
-            try { return WriteFile(s, path); } finally { if (s != b) s.Dispose(); }
+            using (var stream = File.Create(path)) Encode(b, stream, Path.GetExtension(path));
+            return path;
         }
 
-        static void CopyRaw(Bitmap b)
+        public static string Extension(Bitmap b)
         {
-            var ms = new MemoryStream();
-            b.Save(ms, ImageFormat.Png);
-            CopyEncoded(b, ms);
-        }
-
-        static void CopyEncoded(Bitmap b, MemoryStream ms)
-        {
-            var data = new DataObject();
-            data.SetData("PNG", false, ms);
-            using (var flat = new Bitmap(b.Width, b.Height, PixelFormat.Format24bppRgb))
-            {
-                using (var g = Graphics.FromImage(flat)) { g.Clear(Color.White); g.DrawImageUnscaled(b, 0, 0); }
-                data.SetImage(flat);
-                Clipboard.SetDataObject(data, true);
-            }
+            var format = Settings.Current.Format;
+            if (format == "webp") return ".webp";
+            return format == "jpg" || (format == "auto" && LooksPhotographic(b)) ? ".jpg" : ".png";
         }
 
         public static bool LooksPhotographic(Bitmap b)
@@ -310,22 +260,31 @@ namespace Glint
             return total > 0 && seen.Count > total * 0.45;
         }
 
-        static string WriteFile(Bitmap b, string path)
+        public static void Encode(Bitmap image, Stream output, string extension)
         {
-            if (path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase))
+            var b = Scaled(image);
+            try
             {
-                using (var flat = new Bitmap(b.Width, b.Height, PixelFormat.Format24bppRgb))
+                if (extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) || extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
                 {
-                    using (var g = Graphics.FromImage(flat)) { g.Clear(Color.White); g.DrawImageUnscaled(b, 0, 0); }
-                    var codec = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);
-                    var ps = new EncoderParameters(1);
-                    ps.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)Math.Max(1, Math.Min(100, Settings.Current.JpegQuality)));
-                    flat.Save(path, codec, ps);
+                    using (var flat = new Bitmap(b.Width, b.Height, PixelFormat.Format24bppRgb))
+                    using (var parameters = new EncoderParameters(1))
+                    {
+                        using (var g = Graphics.FromImage(flat)) { g.Clear(Color.White); g.DrawImageUnscaled(b, 0, 0); }
+                        var codec = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);
+                        var quality = Math.Max(1, Math.Min(100, Settings.Current.JpegQuality));
+                        parameters.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)quality);
+                        flat.Save(output, codec, parameters);
+                    }
                 }
+                else if (extension.Equals(".webp", StringComparison.OrdinalIgnoreCase))
+                {
+                    var bytes = WebP.Encode(b);
+                    output.Write(bytes, 0, bytes.Length);
+                }
+                else b.Save(output, ImageFormat.Png);
             }
-            else if (path.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)) File.WriteAllBytes(path, WebP.Encode(b));
-            else b.Save(path, ImageFormat.Png);
-            return path;
+            finally { if (b != image) b.Dispose(); }
         }
 
         const long MaxOpenBytes = 512L * 1024 * 1024;
@@ -349,19 +308,6 @@ namespace Glint
                 }
             }
             using (var img = Image.FromFile(path)) return Normalize(img);
-        }
-
-        public static string QuickSave(Bitmap b)
-        {
-            var s = Settings.Current;
-            Directory.CreateDirectory(s.SaveDir);
-            bool jpg = s.Format == "jpg" || (s.Format == "auto" && b.Width * b.Height > 0 && LooksPhotographic(b));
-            string name = FileNames.ForSave(b.Width, b.Height) + (s.Format == "webp" ? ".webp" : jpg ? ".jpg" : ".png");
-            string path = FileNames.Unique(Path.Combine(s.SaveDir, name));
-            if (!IsLarge(b)) return SaveFile(b, path);
-            File.Create(path).Dispose(); // reserves the name while it's written
-            SaveLarge(Clone(b), path);
-            return path;
         }
 
         public static Rectangle Trim(Bitmap b, Rectangle r)
