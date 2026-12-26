@@ -25,6 +25,16 @@ namespace Glint
 
         static void SettingsChecks()
         {
+            var fields = new Destination();
+            string id = fields.Id;
+            foreach (var key in Destination.Fields) fields.Set(key, "value-" + key);
+            fields.Set("id", "unused");
+            fields.Set("Name", "unused");
+            Check(fields.Get("Name") == "" && fields.Id == id && Destination.Fields.All(key =>
+                fields.Get(key) == "value-" + key &&
+                (string)typeof(Destination).GetField(char.ToUpperInvariant(key[0]) + key.Substring(1)).GetValue(fields) == fields.Get(key)),
+                "Each upload key maps to the correct field and ignores unknown keys");
+
             if (Tray.Instance != null || KeyHook.Recorder != null) throw new Exception("Expected isolated shortcut checks");
             var original = Settings.Current;
             var previousFile = Settings.FileOverride;

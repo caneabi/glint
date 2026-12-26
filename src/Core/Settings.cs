@@ -138,25 +138,60 @@ namespace Glint
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             var sb = new StringBuilder();
+            void Write(string key, string value) => sb.Append(key).Append('=').AppendLine(value);
+            void Flag(string key, bool value) => Write(key, value ? "1" : "0");
+            void Bindings(string prefix, Dictionary<string, string> keys)
+            {
+                foreach (var pair in keys) Write(prefix + pair.Key, pair.Value);
+            }
+
             sb.AppendLine("version=3");
-            sb.AppendLine("uploadActive=" + ActiveDestination);
-            sb.AppendLine("setupDone=" + (SetupDone ? "1" : "0"));
-            sb.AppendLine("language=" + Language).AppendLine("showTray=" + (ShowTray ? "1" : "0")).AppendLine("startInTray=" + (StartInTray ? "1" : "0")).AppendLine("autoUpdate=" + (AutoUpdate ? "1" : "0")).AppendLine("globalKeys=" + (GlobalKeys ? "1" : "0")).AppendLine("previewOnMain=" + (PreviewOnMain ? "1" : "0")).AppendLine("windowBg=" + WindowBg).AppendLine("windowBgColor=" + WindowBgColor).AppendLine("fileNameSave=" + FileNameSave).AppendLine("fileNameUpload=" + FileNameUpload).AppendLine("fileCounter=" + FileCounter).AppendLine("soundScreenshot=" + (SoundScreenshot ? "1" : "0")).AppendLine("soundUpload=" + (SoundUpload ? "1" : "0")).AppendLine("soundCopy=" + (SoundCopy ? "1" : "0")).AppendLine("updateChannel=" + UpdateChannel);
+            Write("uploadActive", ActiveDestination);
+            Flag("setupDone", SetupDone);
+            Write("language", Language);
+            Flag("showTray", ShowTray);
+            Flag("startInTray", StartInTray);
+            Flag("autoUpdate", AutoUpdate);
+            Flag("globalKeys", GlobalKeys);
+            Flag("previewOnMain", PreviewOnMain);
+            Write("windowBg", WindowBg);
+            Write("windowBgColor", WindowBgColor);
+            Write("fileNameSave", FileNameSave);
+            Write("fileNameUpload", FileNameUpload);
+            Write("fileCounter", FileCounter.ToString());
+            Flag("soundScreenshot", SoundScreenshot);
+            Flag("soundUpload", SoundUpload);
+            Flag("soundCopy", SoundCopy);
+            Write("updateChannel", UpdateChannel);
             foreach (var d in Destinations)
                 foreach (var f in Destination.Fields)
                 {
                     string v = d.Get(f);
-                    string raw;
-                    if (string.IsNullOrEmpty(v) && Unreadable.TryGetValue("dest." + d.Id + "." + f, out raw)) { sb.AppendLine("dest." + d.Id + "." + f + "=" + raw); continue; }
-                    if (string.IsNullOrEmpty(v)) continue;
-                    sb.AppendLine("dest." + d.Id + "." + f + "=" + (Array.IndexOf(Destination.SecretFields, f) >= 0 ? Secrets.Protect(v) : v.Replace("\r", "").Replace("\n", " ")));
+                    string key = "dest." + d.Id + "." + f;
+                    if (string.IsNullOrEmpty(v))
+                    {
+                        if (Unreadable.TryGetValue(key, out string raw)) Write(key, raw);
+                        continue;
+                    }
+                    Write(key, Array.IndexOf(Destination.SecretFields, f) >= 0 ? Secrets.Protect(v) : v.Replace("\r", "").Replace("\n", " "));
                 }
-            foreach (var p in Hotkeys) sb.AppendLine("hotkey." + p.Key + "=" + p.Value);
-            foreach (var p in PreviewKeys) sb.AppendLine("preview." + p.Key + "=" + p.Value);
-            foreach (var p in PanelKeys) sb.AppendLine("panel." + p.Key + "=" + p.Value);
-            sb.AppendLine("snap=" + (Snap ? "1" : "0")).AppendLine("freeze=" + (Freeze ? "1" : "0")).AppendLine("crosshair=" + (Crosshair ? "1" : "0"));
-            sb.AppendLine("saveDir=" + SaveDir).AppendLine("after=" + After).AppendLine("format=" + Format)
-              .AppendLine("colorFormat=" + ColorFormat).AppendLine("colorAfter=" + ColorAfter).AppendLine("linkFormat=" + LinkFormat).AppendLine("glassBlur=" + (GlassBlur ? "1" : "0")).AppendLine("maxScroll=" + MaxScroll).AppendLine("colorHistory=" + string.Join(",", ColorHistory)).AppendLine("jpegQuality=" + JpegQuality).AppendLine("outputScale=" + OutputScale);
+            Bindings("hotkey.", Hotkeys);
+            Bindings("preview.", PreviewKeys);
+            Bindings("panel.", PanelKeys);
+            Flag("snap", Snap);
+            Flag("freeze", Freeze);
+            Flag("crosshair", Crosshair);
+            Write("saveDir", SaveDir);
+            Write("after", After);
+            Write("format", Format);
+            Write("colorFormat", ColorFormat);
+            Write("colorAfter", ColorAfter);
+            Write("linkFormat", LinkFormat);
+            Flag("glassBlur", GlassBlur);
+            Write("maxScroll", MaxScroll.ToString());
+            Write("colorHistory", string.Join(",", ColorHistory));
+            Write("jpegQuality", JpegQuality.ToString());
+            Write("outputScale", OutputScale.ToString());
             // Written next to the file first, a crash can't leave half a settings file.
             lock (SaveGate)
             {
