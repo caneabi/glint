@@ -1,5 +1,32 @@
 # Changelog
 
+## Nightly
+
+### Scroll at your own pace
+
+If a page takes a moment to load more results, you can now wait for it. Choose **Manual** in **Settings → Capture → Scrolling capture**, select an area and scroll down in small steps. Press **Esc** to finish. Automatic scrolling is still the default.
+
+A thin red outline stays around your selection in both modes. It won't appear in the screenshot. Glint also stops at the height you set, even if the last scroll would take you past it. Thanks to Wind092 for [suggesting manual scrolling and the outline](https://github.com/caneabi/glint/issues/4#issuecomment-8034049092).
+
+### Portable updates
+
+You can now update a portable copy from inside Glint. Click the notification to download the update and choose when to restart. Glint keeps your folder and filename, even if you renamed the EXE. If Windows can't start the new copy, Glint restores the previous one.
+
+**Coming from portable v1.3.1?** Replace the EXE manually once to get the new updater. If your folder is read-only, Glint will still offer a download link.
+
+### A smaller download
+
+Glint is about 38% smaller than v1.3.1. The editor, capture tools and upload providers still ship in a single EXE. There's nothing extra to download at startup.
+
+### Other fixes
+
+- Glint waits for large screenshots to finish saving or copying before reporting success. If a save or upload fails, the preview stays open so you can try again.
+- Changing an upload shortcut leaves your other shortcuts alone. Glint warns you if another app already uses the new shortcut.
+- Test uploads no longer advance the screenshot counter. Import errors no longer write the contents of a ShareX file to the log.
+- The color picker samples the right pixel at the edges of a frozen screen. Exporting without a backdrop uses less memory.
+- Opening a portable copy leaves your installed copy alone. Switching update channels refreshes the version shown in Settings.
+- Glint only cleans up temporary folders from its own inactive sessions.
+
 ## 1.3.1 · 2026-12-23
 
 ### More reliable scrolling captures

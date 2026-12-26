@@ -12,7 +12,7 @@
   <a href="https://github.com/caneabi/glint/releases/latest"><img src="https://img.shields.io/github/v/release/caneabi/glint?label=stable&amp;color=2563eb" alt="Latest stable version"></a>
   <a href="https://github.com/caneabi/glint/releases"><img src="https://img.shields.io/github/downloads/caneabi/glint/total?color=16866b" alt="Total downloads"></a>
   <img src="https://img.shields.io/badge/Windows-x64-2563eb" alt="Windows x64">
-  <img src="https://img.shields.io/badge/EXE-~360%20KB-555b68" alt="EXE size around 360 KB">
+  <a href="https://github.com/caneabi/glint/releases/latest"><img src="https://img.badgesize.io/https://github.com/caneabi/glint/releases/latest/download/Glint.exe?label=EXE&amp;color=555b68" alt="Size of the latest stable Glint.exe"></a>
 </p>
 
 <p align="center">
@@ -30,7 +30,8 @@ Press <kbd>Print Screen</kbd> and drag to capture an area. Copy it straight to t
 
 | Tool | How it works |
 | --- | --- |
-| **Capture** | Grab an area, a window or the full screen. Set a delay or stitch a scrolling page into one image. Freeze the screen and fine-tune the selection with the arrow keys. |
+| **Capture** | Grab an area, a window or the full screen. Set a delay, freeze the screen or fine-tune the selection with the arrow keys. |
+| **Scrolling capture** | Select an area and Glint scrolls for you. To scroll at your own pace, choose **Settings → Capture → Scrolling capture → Manual**. Scroll down in overlapping steps, pause whenever you like and press <kbd>Esc</kbd> to finish. |
 | **Annotate** | Add arrows, text, numbered steps and highlights. Magnify details, blur or pixelate an area, crop the image or add a backdrop. Hold <kbd>Shift</kbd> for straight lines. |
 | **Pin & copy** | Keep a reference above other windows or copy text from a screenshot using Windows OCR. |
 | **Pick colors** | Press <kbd>Tab</kbd> while selecting to sample a color. Drag to extract a palette, check WCAG and APCA contrast, or copy HEX, RGB, HSL, HSB and OKLCH values. |
@@ -61,7 +62,11 @@ Press <kbd>Print Screen</kbd> and drag to capture an area. Copy it straight to t
 3. Open **Settings → General** to choose your language and update channel.
 4. Optionally, assign **Area → Clipboard** and **Area → Editor** in **Settings → Shortcuts** to bypass your usual capture setting for a single screenshot.
 
-The [nightly build](https://github.com/caneabi/glint/releases/tag/nightly) includes work in progress and may be unstable. Automatic checks only notify you. Click the update notice to download the new version. Installed copies verify the download against GitHub’s SHA-256 digest and ask before restarting. If you run Glint outside its installation folder, the notice opens the release page for a manual download.
+Automatic checks only notify you. Click the notice to download an update, then choose **Restart now** or **Later**. Glint checks the SHA-256 digest and version before asking. Stable updates must also match Glint’s signing certificate. The [nightly build](https://github.com/caneabi/glint/releases/tag/nightly) is experimental and may be unsigned.
+
+Portable updates keep your folder and filename, even if you renamed the EXE. Glint saves a backup next to it and restores that copy if Windows cannot start the update. If the file cannot be replaced, click the notification to download manually. To install a portable copy, choose **Settings → Info → Setup**.
+
+If you're using portable v1.3.1, follow the update link and replace your EXE manually once. That version opens the download page. Later versions can update in place.
 
 ## Languages
 
@@ -77,24 +82,34 @@ Glint ships in **English**. For **Deutsch** or **Русский**, open **Settin
 3. Translate the values only. Keep spacing and placeholders such as `{0}`.
 4. Save as UTF-8, restart Glint and select the language in **Settings → General**.
 
-To contribute a pack, add the JSON file to the repository’s [languages](languages) folder. Each build lists the available languages by filename. Only English is included in the executable.
+To contribute a pack, add the JSON file to the [languages](languages) folder in your fork and [open a pull request](#for-developers). Glint lists languages by filename. Only English is included in the executable.
 
 </details>
 
-## Development
+## For developers
+
+1. [Fork Glint](https://github.com/caneabi/glint/fork) and clone your fork.
+2. Create a branch from [`caneabi/glint:nightly`](https://github.com/caneabi/glint/tree/nightly).
+3. Make your changes and run `./build.ps1 -Test` on Windows with the [.NET SDK](https://dotnet.microsoft.com/download) installed.
+4. Push your branch to your fork and open a pull request against **`caneabi/glint:nightly`**. Describe what changed and how you tested it. A screenshot helps with UI changes.
+
+The maintainer reviews and merges pull requests, then handles signing and releases.
 
 <details>
-<summary><strong>Build, test and release</strong></summary>
+<summary><strong>Local setup and build options</strong></summary>
 
-On Windows, install the [.NET SDK](https://dotnet.microsoft.com/download). Glint targets .NET Framework 4.8.
+Run these commands in your clone, even if your fork only has `main`. The full branch name avoids picking up the `nightly` release tag.
 
 ```powershell
-./build.ps1
-dotnet build -c Checks
-./bin/Checks/net48/Glint.Checks.exe
+git fetch https://github.com/caneabi/glint.git refs/heads/nightly
+git switch -c my-change FETCH_HEAD
 ```
 
-New work goes to `nightly`. CI checks for changes daily and publishes a new build when needed. For a stable release, merge into `main` and push a tag such as `v1.3.0`.
+Glint targets .NET Framework 4.8. Run `./build.ps1` to build `Glint.exe` in the repository root. Add `-Test` to run the regression suite in [checks](checks).
+
+For new UI text, use `L.T("…")` with the English label and add the same key to the [language files](languages).
+
+Release, Checks and Test builds compress English labels and embed the capture, editor and upload code in a .NET module inside the EXE. Use `dotnet build -c Debug` to debug the original source directly.
 
 </details>
 
