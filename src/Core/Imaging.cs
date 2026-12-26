@@ -330,29 +330,11 @@ namespace Glint
 
         const long MaxOpenBytes = 512L * 1024 * 1024;
 
-        static string tempDir;
-        public static string TempFile(string ext)
-        {
-            if (tempDir == null)
-            {
-                tempDir = Path.Combine(Path.GetTempPath(), "Glint-" + Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(tempDir);
-            }
-            return Path.Combine(tempDir, "Glint-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ext);
-        }
-
-        public static void CleanTemp(bool staleOnly)
-        {
-            foreach (var d in Directory.GetDirectories(Path.GetTempPath(), "Glint-*"))
-            {
-                try
-                {
-                    if (staleOnly ? Directory.GetLastWriteTime(d) < DateTime.Now.AddDays(-1) : d == tempDir) Directory.Delete(d, true);
-                }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
-        }
+        internal static readonly TemporaryFiles Temp = new TemporaryFiles(Path.GetTempPath());
+        public static string TempFile(string ext) => Temp.NewPath(ext);
+#if SELFTEST
+        public static void CleanTemp(bool staleOnly) { if (staleOnly) Temp.CleanStale(); else Temp.Dispose(); }
+#endif
 
         public static Bitmap Load(string path)
         {

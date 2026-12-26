@@ -57,7 +57,6 @@ namespace Glint
         public void Quit()
         {
             icon.Visible = false;
-            Imaging.CleanTemp(false);
             ExitThread();
         }
 
@@ -76,16 +75,17 @@ namespace Glint
             RegisterAll();
             foreach (var f in files) OpenPath(f);
             showSignal = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, ShowEventName);
-            var signalTimer = new System.Windows.Forms.Timer { Interval = 300 };
             quitSignal = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, QuitEventName);
             signalTimer.Tick += delegate { if (quitSignal.WaitOne(0)) Quit(); else if (showSignal.WaitOne(0)) OpenSettings(); };
             signalTimer.Start();
             if (openSettings || !Settings.Current.StartInTray) Later(100, OpenSettings);
             Later(15000, () => { if (Settings.Current.AutoUpdate) Updater.Check(false); });
-            var daily = new System.Windows.Forms.Timer { Interval = 24 * 60 * 60 * 1000 };
             daily.Tick += delegate { if (Settings.Current.AutoUpdate) Updater.Check(false); };
             daily.Start();
         }
+
+        readonly System.Windows.Forms.Timer signalTimer = new System.Windows.Forms.Timer { Interval = 300 };
+        readonly System.Windows.Forms.Timer daily = new System.Windows.Forms.Timer { Interval = 24 * 60 * 60 * 1000 };
 
         void ThemeChanged(object s, Microsoft.Win32.UserPreferenceChangedEventArgs e)
         {
@@ -345,6 +345,23 @@ namespace Glint
             catch (Exception ex) { Toast.Error(L.T("Could not open image"), "Opening " + f, ex); }
         }
 
-        protected override void Dispose(bool d) { if (d) { Microsoft.Win32.SystemEvents.UserPreferenceChanged -= ThemeChanged; icon.Dispose(); KeyHook.Uninstall(); Imaging.CleanTemp(false); } base.Dispose(d); }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && Instance == this)
+            {
+                Instance = null;
+                Microsoft.Win32.SystemEvents.UserPreferenceChanged -= ThemeChanged;
+                signalTimer.Dispose();
+                daily.Dispose();
+                showSignal.Dispose();
+                quitSignal.Dispose();
+                SuspendHotkeys();
+                KeyHook.Uninstall();
+                sink.DestroyHandle();
+                icon.ContextMenuStrip?.Dispose();
+                icon.Dispose();
+            }
+            base.Dispose(disposing);
+        }
     }
 }

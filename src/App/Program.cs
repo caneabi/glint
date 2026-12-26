@@ -28,7 +28,6 @@ namespace Glint
             if (args.Length == 2 && args[0] == "--readme") { SelfTest.Readme(args[1]); return; }
 #endif
             if (args.Length == 1 && args[0] == "--uninstall") { Installer.Uninstall(); return; }
-            Imaging.CleanTemp(true);
             bool created, relaunch = false, afterSetup = false;
             using (new Mutex(true, Installer.MutexName, out created))
             {
@@ -39,13 +38,17 @@ namespace Glint
                     if (EventWaitHandle.TryOpenExisting(Tray.ShowEventName, out other)) using (other) other.Set();
                     return;
                 }
+                Imaging.Temp.CleanStale();
                 if (!Settings.Current.SetupDone)
                 {
                     using (var w = new SetupWizard()) { w.ShowDialog(); relaunch = w.Relaunch; }
                     afterSetup = true;
                 }
                 bool open = afterSetup || Array.IndexOf(args, "--settings") >= 0;
-                if (!relaunch) Application.Run(new Tray(Array.FindAll(args, a => !a.StartsWith("--")), open));
+                if (!relaunch)
+                    using (Imaging.Temp)
+                    using (var tray = new Tray(Array.FindAll(args, a => !a.StartsWith("--")), open))
+                        Application.Run(tray);
             }
             if (Updater.Pending != null)
             {
