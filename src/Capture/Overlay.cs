@@ -135,7 +135,7 @@ namespace Glint
             return snap ? HoverWindow() : Rectangle.Empty;
         }
 
-        const int PickD = 150, PickCell = 10;
+        const int PickCell = 10, PickD = Cells * PickCell;
 
         Rectangle LoupeRect()
         {
@@ -338,9 +338,17 @@ namespace Glint
 
         Color Sample(bool darkest)
         {
+            if (frozen) return Sample(shot, cur, darkest);
             var p = new Point(cur.X + virt.X, cur.Y + virt.Y);
-            using (var b = frozen ? Imaging.Crop(shot, new Rectangle(cur.X - 10, cur.Y - 10, 21, 21)) : Imaging.Grab(new Rectangle(p.X - 10, p.Y - 10, 21, 21), false))
-                return darkest ? Imaging.Darkest(b, new Point(b.Width / 2, b.Height / 2)) : b.GetPixel(b.Width / 2, b.Height / 2);
+            int radius = darkest ? 10 : 0;
+            using (var b = Imaging.Grab(new Rectangle(p.X - radius, p.Y - radius, 2 * radius + 1, 2 * radius + 1), false))
+                return Sample(b, new Point(radius, radius), darkest);
+        }
+
+        internal static Color Sample(Bitmap image, Point point, bool darkest = false)
+        {
+            if (!new Rectangle(Point.Empty, image.Size).Contains(point)) return Color.Black;
+            return darkest ? Imaging.Darkest(image, point) : image.GetPixel(point.X, point.Y);
         }
 
         // Swaps the square loupe for the round picker without leaving the overlay.
@@ -392,12 +400,38 @@ namespace Glint
             else ColorPanel.Open(c); // plays the sound as it appears
         }
 
+        Color DrawLoupeGrid(Graphics g, Rectangle dest, int cell, int gridAlpha, Pen marker)
+        {
+            var source = new Rectangle(cur.X - Cells / 2, cur.Y - Cells / 2, Cells, Cells);
+            var screen = source;
+            screen.Offset(virt.Location);
+            Color color;
+            g.InterpolationMode = InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            using (var live = frozen ? null : Imaging.Grab(screen, false))
+            {
+                var image = live ?? shot;
+                if (live != null) source.Location = Point.Empty;
+                g.DrawImage(image, dest, source, GraphicsUnit.Pixel);
+                color = Sample(image, new Point(source.X + Cells / 2, source.Y + Cells / 2));
+            }
+            g.PixelOffsetMode = PixelOffsetMode.Default;
+            using (var grid = new Pen(Color.FromArgb(gridAlpha, 128, 128, 128)))
+                for (int i = 1; i < Cells; i++)
+                {
+                    g.DrawLine(grid, dest.X + i * cell, dest.Y, dest.X + i * cell, dest.Bottom);
+                    g.DrawLine(grid, dest.X, dest.Y + i * cell, dest.Right, dest.Y + i * cell);
+                }
+            var center = new Rectangle(dest.X + Cells / 2 * cell, dest.Y + Cells / 2 * cell, cell, cell);
+            g.DrawRectangle(Pens.Black, Rectangle.Inflate(center, 1, 1));
+            g.DrawRectangle(marker, center);
+            return color;
+        }
+
         void DrawPickLoupe(Graphics g)
         {
-            int cells = PickD / PickCell;
             var circle = new Rectangle(cur.X - PickD / 2, cur.Y - PickD / 2, PickD, PickD);
-            var srcR = new Rectangle(cur.X - cells / 2, cur.Y - cells / 2, cells, cells);
-            Color c = Color.Black;
+            Color c;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var shadow = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(shadow, Rectangle.Inflate(circle, 4, 4));
             using (var path = new GraphicsPath())
@@ -405,29 +439,7 @@ namespace Glint
                 path.AddEllipse(circle);
                 var st = g.Save();
                 g.SetClip(path, CombineMode.Intersect);
-                g.InterpolationMode = InterpolationMode.NearestNeighbor;
-                g.PixelOffsetMode = PixelOffsetMode.Half;
-                var dest = new Rectangle(circle.X, circle.Y, cells * PickCell, cells * PickCell);
-                if (frozen)
-                {
-                    g.DrawImage(shot, dest, srcR, GraphicsUnit.Pixel);
-                    if (new Rectangle(0, 0, shot.Width, shot.Height).Contains(cur)) c = shot.GetPixel(cur.X, cur.Y);
-                }
-                else using (var live = Imaging.Grab(new Rectangle(srcR.X + virt.X, srcR.Y + virt.Y, cells, cells), false))
-                {
-                    g.DrawImage(live, dest, new Rectangle(0, 0, cells, cells), GraphicsUnit.Pixel);
-                    c = live.GetPixel(cells / 2, cells / 2);
-                }
-                g.PixelOffsetMode = PixelOffsetMode.Default;
-                using (var grid = new Pen(Color.FromArgb(22, 128, 128, 128)))
-                    for (int i = 1; i < cells; i++)
-                    {
-                        g.DrawLine(grid, dest.X + i * PickCell, dest.Y, dest.X + i * PickCell, dest.Bottom);
-                        g.DrawLine(grid, dest.X, dest.Y + i * PickCell, dest.Right, dest.Y + i * PickCell);
-                    }
-                var center = new Rectangle(dest.X + cells / 2 * PickCell, dest.Y + cells / 2 * PickCell, PickCell, PickCell);
-                g.DrawRectangle(Pens.Black, Rectangle.Inflate(center, 1, 1));
-                g.DrawRectangle(Pens.White, center);
+                c = DrawLoupeGrid(g, circle, PickCell, 22, Pens.White);
                 g.Restore(st);
             }
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -452,8 +464,7 @@ namespace Glint
             if (picker) { if (!dragging) DrawPickLoupe(g); return; }
             var r = LoupeRect();
             var dest = new Rectangle(r.X, r.Y, Loupe, Loupe);
-            var srcR = new Rectangle(cur.X - Cells / 2, cur.Y - Cells / 2, Cells, Cells);
-            Color c = Color.Black;
+            Color c;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var panel = Renderer.Round(r, Ui.CardRadius))
             {
@@ -461,28 +472,7 @@ namespace Glint
                 var st = g.Save();
                 g.SetClip(panel, CombineMode.Intersect);
                 g.SmoothingMode = SmoothingMode.None;
-                g.InterpolationMode = InterpolationMode.NearestNeighbor;
-                g.PixelOffsetMode = PixelOffsetMode.Half;
-                if (frozen)
-                {
-                    g.DrawImage(shot, dest, srcR, GraphicsUnit.Pixel);
-                    if (new Rectangle(0, 0, shot.Width, shot.Height).Contains(cur)) c = shot.GetPixel(cur.X, cur.Y);
-                }
-                else using (var live = Imaging.Grab(new Rectangle(srcR.X + virt.X, srcR.Y + virt.Y, Cells, Cells), false))
-                    {
-                        g.DrawImage(live, dest, new Rectangle(0, 0, Cells, Cells), GraphicsUnit.Pixel);
-                        c = live.GetPixel(Cells / 2, Cells / 2);
-                    }
-                g.PixelOffsetMode = PixelOffsetMode.Default;
-                using (var grid = new Pen(Color.FromArgb(28, 128, 128, 128)))
-                    for (int i = 1; i < Cells; i++)
-                    {
-                        g.DrawLine(grid, dest.X + i * Cell, dest.Y, dest.X + i * Cell, dest.Bottom);
-                        g.DrawLine(grid, dest.X, dest.Y + i * Cell, dest.Right, dest.Y + i * Cell);
-                    }
-                var center = new Rectangle(dest.X + Cells / 2 * Cell, dest.Y + Cells / 2 * Cell, Cell, Cell);
-                g.DrawRectangle(Pens.Black, Rectangle.Inflate(center, 1, 1));
-                using (var cp = new Pen(Brand.Pixel)) g.DrawRectangle(cp, center);
+                using (var cp = new Pen(Brand.Pixel)) c = DrawLoupeGrid(g, dest, Cell, 28, cp);
                 g.Restore(st);
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 var line = new RectangleF(r.X + .5f, r.Y + .5f, r.Width - 1, r.Height - 1);

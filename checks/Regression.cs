@@ -382,6 +382,7 @@ namespace Glint
         {
             AreaShortcuts();
             TemporaryFileChecks();
+            CaptureChecks();
             Updates();
             Uploads();
             var originals = File.ReadAllLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", "lucide.paths"));

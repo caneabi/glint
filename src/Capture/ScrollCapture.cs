@@ -38,9 +38,10 @@ namespace Glint
         internal static async Task<bool> Advance(Stitcher st, int maxHeight, Func<Bitmap> grab,
             Action wheel, Func<int, Task<bool>> cancelDuring)
         {
+            st.LimitHeight(maxHeight);
             int unchanged = 0;
             int[] delays = { 320, 140, 260, 480 };
-            while (st.Height < maxHeight)
+            while (!st.Full)
             {
                 wheel();
                 var match = Stitcher.Match.Unchanged;

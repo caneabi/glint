@@ -14,7 +14,15 @@ namespace Glint
         Bitmap first, last;
         int[][] prev;
         int top = -1, bot = -1, initialFooter, height;
+        int maxHeight = int.MaxValue;
         public int Height { get { return height; } }
+        public bool Full => height >= maxHeight;
+
+        internal void LimitHeight(int limit)
+        {
+            maxHeight = Math.Max(1, limit);
+            if (strips.Count == 0) height = Math.Min(height, maxHeight);
+        }
 
         static int[][] Hashes(Bitmap b)
         {
@@ -149,9 +157,10 @@ namespace Glint
         // Rejected frames must not change the last good anchor or its fixed margins.
         public Match TryAdd(Bitmap b)
         {
+            if (Full) { b.Dispose(); return Match.Unchanged; }
             if (first != null && b.Size != first.Size) { b.Dispose(); return Match.NoOverlap; }
             var cur = Hashes(b);
-            if (first == null) { first = last = b; prev = cur; height = b.Height; return Match.Added; }
+            if (first == null) { first = last = b; prev = cur; height = Math.Min(b.Height, maxHeight); return Match.Added; }
             int t, u;
             int bestDy = BandOffset(cur, out t, out u);
             if (bestDy <= 0)
@@ -172,8 +181,10 @@ namespace Glint
                 strips.Add(Imaging.Crop(last, new Rectangle(0, h - bot, b.Width, bot - z)));
             top = a;
             bot = z;
-            strips.Add(Imaging.Crop(b, new Rectangle(0, h - z - bestDy, b.Width, bestDy)));
-            height += bestDy;
+            // Keep the start of the new content. The fixed footer is drawn separately.
+            int rows = Math.Min(bestDy, maxHeight - height);
+            strips.Add(Imaging.Crop(b, new Rectangle(0, h - z - bestDy, b.Width, rows)));
+            height += rows;
             prev = cur;
             if (last != first) last.Dispose();
             last = b;
@@ -273,7 +284,7 @@ namespace Glint
         public Bitmap Result()
         {
             if (first == null) return null;
-            if (strips.Count == 0) return Imaging.Crop(first, new Rectangle(0, 0, first.Width, first.Height));
+            if (strips.Count == 0) return Imaging.Crop(first, new Rectangle(0, 0, first.Width, height));
             int footer = Math.Max(bot, 0);
             var r = new Bitmap(first.Width, height, PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(r))

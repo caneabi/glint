@@ -65,8 +65,9 @@ namespace Glint
 
         public Bitmap Export(Color[] backdrop, int pad)
         {
-            using (var c = Renderer.Compose(Base, Objs))
-                return backdrop != null ? Renderer.Backdrop(c, backdrop, pad) : Imaging.Crop(c, new Rectangle(0, 0, c.Width, c.Height));
+            var image = Renderer.Compose(Base, Objs);
+            if (backdrop == null) return image;
+            using (image) return Renderer.Backdrop(image, backdrop, pad);
         }
 
         HashSet<Bitmap> InUse()
