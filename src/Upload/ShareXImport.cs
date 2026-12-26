@@ -40,7 +40,16 @@ namespace Glint
 
         public static Result Parse(string json)
         {
-            var o = new JavaScriptSerializer { MaxJsonLength = (int)MaxFile * 2 }.DeserializeObject(json) as Dictionary<string, object>;
+            Dictionary<string, object> o;
+            try
+            {
+                o = new JavaScriptSerializer { MaxJsonLength = (int)MaxFile * 2 }.DeserializeObject(json) as Dictionary<string, object>;
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is FormatException || ex is OverflowException)
+            {
+                // The parser can include the entire file, including credentials, in its exception.
+                throw new InvalidDataException("Invalid ShareX JSON");
+            }
             if (o == null) throw new InvalidOperationException("Not a ShareX file");
             string url = Text(o, "RequestURL");
             if (url == "") url = Text(o, "RequestUrl");

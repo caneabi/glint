@@ -82,6 +82,9 @@ namespace Glint
             return Clean(Format(p, width, height, DateTime.Now, NextCounter(p)), true) + ext;
         }
 
+        // A probe must neither consume a counter nor overwrite an existing screenshot.
+        public static string ForTestUpload() => "glint-test-" + RandomHex(20) + ".png";
+
         public static string Preview(string pattern, bool urlSafe, string ext)
         {
             return Clean(Format(pattern, 1920, 1080, DateTime.Now, Settings.Current.FileCounter), urlSafe) + ext;

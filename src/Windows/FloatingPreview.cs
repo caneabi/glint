@@ -30,7 +30,7 @@ namespace Glint
         DragGhost ghost; Rectangle homeRect;
         Point? dragFrom;
         string dragFile;
-        bool dropped, handedOff; // handedOff: another window or OCR owns the image now
+        bool dropped, handedOff, busy; // handedOff: another window or OCR owns the image now
 
         public FloatingPreview(Bitmap b)
         {
@@ -73,8 +73,6 @@ namespace Glint
         protected override Rectangle PanelRect { get { return card; } }
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            poll.Dispose();
-            open.Remove(this);
             if (dragFile != null && !dropped)
                 try { File.Delete(dragFile); }
                 catch (IOException) { }
@@ -162,15 +160,26 @@ namespace Glint
             base.OnGiveFeedback(e);
         }
 
+        internal async System.Threading.Tasks.Task UploadAsync(Destination destination)
+        {
+            if (busy || IsDisposed) return;
+            busy = true;
+            try
+            {
+                if (await Uploader.Run(img, destination) && !IsDisposed) Close();
+            }
+            finally { busy = false; }
+        }
+
         void Run(string id)
         {
-            if (ghost != null) return;
+            if (ghost != null || IsDisposed || (busy && id != "close")) return;
             switch (id)
             {
                 case "edit": handedOff = true; new Editor(img).Show(); Close(); break;
                 case "copy": Imaging.Copy(img); Toast.Show(L.T("Copied to clipboard")); Close(); break;
                 case "save": Toast.Show(L.T("Saved: ") + Path.GetFileName(Imaging.QuickSave(img))); Close(); break;
-                case "upload": Uploader.RunActive(img); Close(); break;
+                case "upload": _ = UploadAsync(Uploader.Active); break;
                 case "ocr": handedOff = true; Tray.Instance.OcrAndCopy(img); Close(); break;
                 case "pin": handedOff = true; new PinWindow(img).Show(); Close(); break;
                 case "close": Close(); break;
@@ -228,7 +237,7 @@ namespace Glint
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Right && rects[Array.IndexOf(Ids, "upload")].Contains(e.Location)) { Uploader.ShowMenu(d => Uploader.Run(img, d)); return; }
+            if (e.Button == MouseButtons.Right && !busy && rects[Array.IndexOf(Ids, "upload")].Contains(e.Location)) { Uploader.ShowMenu(d => _ = UploadAsync(d)); return; }
             if (e.Button != MouseButtons.Left) return;
             if (inside && closeRect.Contains(e.Location)) { Close(); return; }
             if (dragRect.Contains(e.Location) || ((ModifierKeys & Keys.Control) != 0 && imgRect.Contains(e.Location))) { dragFrom = e.Location; return; }
@@ -254,6 +263,16 @@ namespace Glint
         }
 
         protected override void OnMouseLeave(EventArgs e) { hover = -1; hoverClose = false; hoverDrag = false; Invalidate(); base.OnMouseLeave(e); }
-        protected override void Dispose(bool d) { if (d) { thumb.Dispose(); if (!handedOff) img.Dispose(); } base.Dispose(d); }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                poll?.Dispose();
+                open.Remove(this);
+                thumb?.Dispose();
+                if (!handedOff) img?.Dispose();
+            }
+            base.Dispose(disposing);
+        }
     }
 }

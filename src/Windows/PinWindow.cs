@@ -138,7 +138,7 @@ namespace Glint
             {
                 case Keys.Escape: Close(); return true;
                 case Keys.E: OpenEditor(); return true;
-                case Keys.U: Uploader.RunActive(img); return true;
+                case Keys.U: _ = Uploader.RunActive(img); return true;
                 case Keys.Control | Keys.C: CopyImage(); return true;
                 case Keys.D0: case Keys.NumPad0: ResetZoom(); return true;
             }

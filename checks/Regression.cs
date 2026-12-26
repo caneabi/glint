@@ -384,6 +384,7 @@ namespace Glint
             TemporaryFileChecks();
             CaptureChecks();
             Updates();
+            UploadChecks();
             Uploads();
             var originals = File.ReadAllLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", "lucide.paths"));
             Check(originals.Length == IconData.Paths.Count, "All vector icons present");

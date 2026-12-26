@@ -212,18 +212,18 @@ namespace Glint
             if (failed.Count > 0) Toast.Error(L.T("Hotkey already in use"), "Hotkeys not registered: " + string.Join(", ", failed), null);
         }
 
-        void UploadTo(Destination d)
+        async void UploadTo(Destination d)
         {
             if (d == null) { Toast.Error(L.T("No upload target set up"), "No upload destination", null); return; }
             var src = Form.ActiveForm as IImageSource;
             if (src != null)
             {
                 var current = src.CurrentImage();
-                Uploader.Run(current, d);
-                if (src is Editor) current.Dispose(); // editors hand out a fresh export
+                try { await Uploader.Run(current, d); }
+                finally { if (src is Editor) current.Dispose(); }
                 return;
             }
-            Select(false, r2 => { Uploader.Run(r2.Item2, d); r2.Item2.Dispose(); });
+            Select(false, async capture => { using (capture.Item2) await Uploader.Run(capture.Item2, d); });
         }
 
         public void Run(string a)

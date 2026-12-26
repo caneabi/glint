@@ -26,12 +26,7 @@ namespace Glint
             }
         }
 
-        public static void RunActive(Bitmap b)
-        {
-            var d = Active;
-            if (d == null) { Toast.Error(L.T("No upload target set up"), "No upload destination", null); return; }
-            Run(b, d);
-        }
+        public static Task<bool> RunActive(Bitmap b) => Run(b, Active);
 
         // Uploads a copy and puts the link on the clipboard. False: uploaded, but the clipboard was locked.
         public static async Task<bool> Upload(Bitmap b, Destination d, System.Threading.CancellationToken cancel = default(System.Threading.CancellationToken))
@@ -55,17 +50,21 @@ namespace Glint
             finally { copy.Dispose(); }
         }
 
-        public static async void Run(Bitmap b, Destination d)
+        // Callers can close the source image once the server has accepted it.
+        public static async Task<bool> Run(Bitmap b, Destination d)
         {
+            if (d == null) { Toast.Error(L.T("No upload target set up"), "No upload destination", null); return false; }
             using (var cancel = new System.Threading.CancellationTokenSource())
             try
             {
                 Toast.Action(L.T("Uploading… click to cancel"), 120000, cancel.Cancel);
                 if (await Upload(b, d, cancel.Token)) Toast.Show(L.T("Link copied"), 2000);
                 else Toast.Error(L.T("Uploaded, the link is in the log"), "Clipboard", null);
+                return true;
             }
             catch (OperationCanceledException) { Toast.Show(L.T("Upload canceled"), 2000); }
             catch (Exception ex) { Toast.Error(L.T("Upload failed"), "Upload to " + d.Name + " (" + d.TypeName + ")", ex); }
+            return false;
         }
 
         public static byte[] Encode(Bitmap b, out string ext, out string mime)
@@ -87,7 +86,7 @@ namespace Glint
                 using (var b = new Bitmap(1, 1))
                 {
                     b.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
-                    return SendWithDetails(probe, ms.ToArray(), ".png", "image/png", 1, 1);
+                    return SendWithDetails(probe, ms.ToArray(), FileNames.ForTestUpload(), "image/png");
                 }
             });
         }
@@ -98,10 +97,10 @@ namespace Glint
 
         public static string Send(Destination d, byte[] data, string ext, string mime, int width = 0, int height = 0)
         {
-            return SendWithDetails(d, data, ext, mime, width, height).Link;
+            return SendWithDetails(d, data, FileNames.ForUpload(ext, width, height), mime).Link;
         }
 
-        static (string Link, string Deletion) SendWithDetails(Destination d, byte[] data, string ext, string mime, int width, int height)
+        static (string Link, string Deletion) SendWithDetails(Destination d, byte[] data, string name, string mime)
         {
             IUploadProvider p = d.Type switch
             {
@@ -111,7 +110,7 @@ namespace Glint
                 "discord" => new DiscordProvider(),
                 _ => throw new InvalidOperationException("Unknown destination type: " + d.Type)
             };
-            string url = p.Upload(d, data, FileNames.ForUpload(ext, width, height), mime);
+            string url = p.Upload(d, data, name, mime);
             Uri parsed;
             if (!Uri.TryCreate((url ?? "").Trim(), UriKind.Absolute, out parsed) || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps))
                 throw new InvalidOperationException("Server returned an invalid link: " + (url != null && url.Length > 200 ? url.Substring(0, 200) : url));
