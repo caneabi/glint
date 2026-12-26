@@ -233,27 +233,102 @@ namespace Glint
             }
         }
 
+        static UpdateRelease LocalRelease(byte[] bytes, string tag)
+        {
+            string digest;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                digest = BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+            var data = new { tag_name = tag, assets = new[] { new { name = "Glint.exe", digest = "sha256:" + digest } } };
+            return UpdateRelease.Parse(new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(data),
+                false, new Version(1, 3, 0), "");
+        }
+
+        static void RejectUpdate(string path, UpdateRelease release, byte[] bytes, string test)
+        {
+            try
+            {
+                new UpdateFile(path, release).Apply(bytes, () => { throw new Exception("Offered invalid update"); });
+                throw new Exception("Accepted invalid update");
+            }
+            catch (InvalidDataException) { }
+            Check(File.ReadAllText(path) == "original" && Directory.GetFiles(Path.GetDirectoryName(path), "*.tmp").Length == 0, test);
+        }
+
         static void Updates()
         {
-            string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            string dir = Path.Combine(Path.GetTempPath(), "Glint portable " + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
-            string target = Path.Combine(dir, "Glint.exe");
+            string target = Path.Combine(dir, "My Glint.exe");
             try
             {
                 File.WriteAllText(target, "original");
-                var invalid = new Updater.Info { Digest = "sha256:" + new string('0', 64) };
-                try { Updater.Replace(target, new byte[] { 1 }, invalid); throw new Exception("Invalid update accepted"); }
+                byte[] sample = { 1, 2 };
+                var release = LocalRelease(sample, "v1.3.1");
+                Check(release.Newer && !LocalRelease(sample, "v1.3.0").Newer, "Stable version comparison");
+                RejectUpdate(target, release, new byte[] { 1 }, "Reject damaged update before confirmation");
+                try
+                {
+                    LocalRelease(sample, "v1.3.2/other");
+                    throw new Exception("Untrusted release path accepted");
+                }
                 catch (InvalidDataException) { }
-                Check(File.ReadAllText(target) == "original" && Directory.GetFiles(dir).Length == 1, "Reject damaged update without replacing Glint");
+                File.SetAttributes(target, FileAttributes.ReadOnly);
+                try
+                {
+                    new UpdateFile(target, release).Apply(sample, () => true);
+                    throw new Exception("Replaced read-only executable");
+                }
+                catch (UnauthorizedAccessException) { Check(File.ReadAllText(target) == "original", "Read-only portable fallback"); }
+                finally { File.SetAttributes(target, FileAttributes.Normal); }
+
+                var fixture = Environment.GetEnvironmentVariable("GLINT_CHECK_SIGNED_EXE");
+                if (!string.IsNullOrEmpty(fixture))
+                {
+                    var bytes = File.ReadAllBytes(fixture);
+                    var tag = "v" + System.Diagnostics.FileVersionInfo.GetVersionInfo(fixture).ProductVersion.Split('+')[0];
+                    release = LocalRelease(bytes, tag);
+                    var changed = (byte[])bytes.Clone();
+                    changed[8192] ^= 1;
+                    RejectUpdate(target, LocalRelease(changed, tag), changed, "Reject changed binary even with matching download digest");
+                    RejectUpdate(target, LocalRelease(bytes, "v99.1.1"), bytes, "Reject wrong version");
+                    var update = new UpdateFile(target, release);
+                    Check(!update.Apply(bytes, () => false) && Directory.GetFiles(dir).Length == 1 &&
+                        File.ReadAllText(target) == "original", "Later keeps original and removes staged file");
+                    try
+                    {
+                        update.Apply(bytes, () =>
+                        {
+                            File.WriteAllBytes(Directory.GetFiles(dir, "*.tmp")[0], changed);
+                            return true;
+                        });
+                        throw new Exception("Staged file changed while waiting for confirmation");
+                    }
+                    catch (InvalidDataException)
+                    {
+                        Check(File.ReadAllText(target) == "original" && Directory.GetFiles(dir).Length == 1,
+                            "Recheck staged file after confirmation");
+                    }
+                    File.WriteAllText(target + ".previous", "unrelated");
+                    Check(update.Apply(bytes, () => true) && File.ReadAllText(update.Backup) == "original" &&
+                        File.ReadAllText(target + ".previous") == "unrelated", "Keep unrelated file beside renamed portable executable");
+                    release.VerifyFile(target);
+                    File.WriteAllText(target, "broken update");
+                    File.WriteAllText(update.Backup, "broken backup");
+                    Exception failure = null;
+                    update.Restart(ex => failure = ex);
+                    Check(failure is AggregateException && File.ReadAllText(target) == "broken update" &&
+                        Directory.GetFiles(dir, "*.tmp").Length == 0, "Never restore a modified backup");
+                }
                 if (Environment.GetEnvironmentVariable("GLINT_CHECK_UPDATES") != "1") return;
                 foreach (string channel in new[] { "stable", "nightly" })
                 {
-                    var info = Updater.Fetch(channel);
-                    var bytes = Updater.Download(info);
+                    var info = UpdateRelease.Fetch(channel == "nightly", new Version(1, 0, 0), "");
+                    var bytes = info.Download();
                     var old = File.ReadAllBytes(target);
-                    Updater.Replace(target, bytes, info);
-                    Updater.Verify(File.ReadAllBytes(target), info.Digest);
-                    Check(System.Linq.Enumerable.SequenceEqual(old, File.ReadAllBytes(target + ".previous")), "Verified update and backup " + info.Label);
+                    var update = new UpdateFile(target, info);
+                    update.Apply(bytes, () => true);
+                    info.VerifyFile(target);
+                    Check(System.Linq.Enumerable.SequenceEqual(old, File.ReadAllBytes(update.Backup)), "Verified update and backup " + info.Label);
                 }
             }
             finally { Directory.Delete(dir, true); }

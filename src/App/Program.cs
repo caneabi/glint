@@ -1,14 +1,5 @@
 using System;
-using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Glint
@@ -37,7 +28,6 @@ namespace Glint
             if (args.Length == 2 && args[0] == "--readme") { SelfTest.Readme(args[1]); return; }
 #endif
             if (args.Length == 1 && args[0] == "--uninstall") { Installer.Uninstall(); return; }
-            if (Settings.Current.SetupDone && !Installer.RunningInstalled && Installer.CurrentIsNewer()) { Installer.ApplyUpdate(); return; }
             Imaging.CleanTemp(true);
             bool created, relaunch = false, afterSetup = false;
             using (new Mutex(true, Installer.MutexName, out created))
@@ -45,8 +35,8 @@ namespace Glint
                 if (!created)
                 {
                     // Tray icon may be hidden, so bring up settings instead.
-                    System.Threading.EventWaitHandle other;
-                    if (System.Threading.EventWaitHandle.TryOpenExisting(Tray.ShowEventName, out other)) using (other) other.Set();
+                    EventWaitHandle other;
+                    if (EventWaitHandle.TryOpenExisting(Tray.ShowEventName, out other)) using (other) other.Set();
                     return;
                 }
                 if (!Settings.Current.SetupDone)
@@ -57,7 +47,14 @@ namespace Glint
                 bool open = afterSetup || Array.IndexOf(args, "--settings") >= 0;
                 if (!relaunch) Application.Run(new Tray(Array.FindAll(args, a => !a.StartsWith("--")), open));
             }
-            if (Updater.RestartPending) Updater.Restart();
+            if (Updater.Pending != null)
+            {
+                Updater.Pending.Restart(ex =>
+                {
+                    Log.Error("Update restart", ex);
+                    MessageBox.Show(L.T("Update failed"), "Glint", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                });
+            }
             else if (relaunch || Tray.RelaunchRequested) System.Diagnostics.Process.Start(Installer.InstalledExe, "--settings");
         }
     }

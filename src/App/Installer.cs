@@ -1,12 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
-using System.Linq;
 using System.Reflection;
-using System.Text;
-using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -22,20 +17,6 @@ namespace Glint
         const string RunValue = "Glint";
         public const string MutexName = "Local\\Glint.SingleInstance.v1";
 
-        public static bool CurrentIsNewer()
-        {
-            if (!IsInstalled) return false;
-            string[] parts = (FileVersionInfo.GetVersionInfo(InstalledExe).ProductVersion ?? "").Split('+');
-            Version installed;
-            if (!Version.TryParse(parts[0], out installed)) return false;
-            var current = Updater.Current;
-            var a = new Version(current.Major, current.Minor, Math.Max(0, current.Build));
-            var b = new Version(installed.Major, installed.Minor, Math.Max(0, installed.Build));
-            if (a != b) return a > b;
-            string commit = Updater.CurrentCommit;
-            return commit != "" && (parts.Length < 2 || !parts[1].StartsWith(commit, StringComparison.OrdinalIgnoreCase));
-        }
-
         static void StopRunning()
         {
             System.Threading.EventWaitHandle quit;
@@ -47,27 +28,8 @@ namespace Glint
             }
         }
 
-        public static void ApplyUpdate()
-        {
-            StopRunning();
-            for (int i = 0; ; i++)
-            {
-                try { File.Copy(CurrentExe, InstalledExe, true); break; }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                {
-                    if (i < 5) { System.Threading.Thread.Sleep(300); continue; }
-                    Log.Error("Update", ex);
-                    MessageBox.Show(L.T("Glint is still running. Quit it and start the update again."), "Glint", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-            }
-            Log.Info("Updated to " + Updater.Current);
-            Process.Start(InstalledExe, "--settings");
-        }
-
         public static string CurrentExe { get { return Assembly.GetEntryAssembly().Location; } }
         public static string InstalledExe { get { return Path.Combine(InstallDir, "Glint.exe"); } }
-        public static bool IsInstalled { get { return File.Exists(InstalledExe); } }
         public static bool RunningInstalled { get { return string.Equals(Path.GetFullPath(CurrentExe), Path.GetFullPath(InstalledExe), StringComparison.OrdinalIgnoreCase); } }
 
         public static bool Autostart
@@ -79,7 +41,7 @@ namespace Glint
         {
             using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
             {
-                if (on) k.SetValue(RunValue, "\"" + (exe ?? (IsInstalled ? InstalledExe : CurrentExe)) + "\"");
+                if (on) k.SetValue(RunValue, "\"" + (exe ?? CurrentExe) + "\"");
                 else k.DeleteValue(RunValue, false);
             }
         }
