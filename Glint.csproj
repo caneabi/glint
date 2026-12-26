@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="DefineConstants">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
@@ -46,9 +46,10 @@
     <Reference Include="Windows.Media"><HintPath>$(WINDIR)\System32\WinMetadata\Windows.Media.winmd</HintPath><Private>false</Private></Reference>
     <Reference Include="Windows.Storage"><HintPath>$(WINDIR)\System32\WinMetadata\Windows.Storage.winmd</HintPath><Private>false</Private></Reference>
   </ItemGroup>
-  <UsingTask TaskName="CompressGlintIcons" TaskFactory="RoslynCodeTaskFactory"
+  <UsingTask TaskName="DeflateGlintResource" TaskFactory="RoslynCodeTaskFactory"
              AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
     <ParameterGroup>
+      <PrefixLength ParameterType="System.Boolean" />
       <Source ParameterType="System.String" Required="true" />
       <Destination ParameterType="System.String" Required="true" />
     </ParameterGroup>
@@ -57,17 +58,23 @@
       <Code Type="Fragment" Language="cs"><![CDATA[
         using (var source = File.OpenRead(Source))
         using (var file = File.Create(Destination))
-        using (var packed = new DeflateStream(file, CompressionLevel.Optimal))
-            source.CopyTo(packed);
+        {
+            if (PrefixLength) file.Write(BitConverter.GetBytes(checked((int)source.Length)), 0, sizeof(int));
+            using (var packed = new DeflateStream(file, CompressionLevel.Optimal))
+                source.CopyTo(packed);
+        }
       ]]></Code>
     </Task>
   </UsingTask>
   <Target Name="PackGlintIcons" BeforeTargets="PrepareResources"
           Inputs="assets/lucide.paths;$(MSBuildProjectFullPath)" Outputs="$(IntermediateOutputPath)lucide.deflate">
     <MakeDir Directories="$(IntermediateOutputPath)" />
-    <CompressGlintIcons Source="assets/lucide.paths" Destination="$(IntermediateOutputPath)lucide.deflate" />
+    <DeflateGlintResource Source="assets/lucide.paths" Destination="$(IntermediateOutputPath)lucide.deflate" />
     <ItemGroup>
       <FileWrites Include="$(IntermediateOutputPath)lucide.deflate" />
     </ItemGroup>
   </Target>
+  <ImportGroup Condition="'$(MSBuildRuntimeType)' == 'Core' and '$(DesignTimeBuild)' != 'true' and ('$(Configuration)' == 'Release' or '$(RunChecks)' == 'true')">
+    <Import Project="tools\PackEnglish.targets" />
+  </ImportGroup>
 </Project>

@@ -1,0 +1,38 @@
+<Project>
+  <ItemGroup>
+    <EnglishSource Include="src\**\*.cs" />
+    <PackedSource Include="@(EnglishSource->'$(IntermediateOutputPath)english\%(Identity)')" />
+    <EmbeddedResource Include="$(IntermediateOutputPath)english.deflate" LogicalName="Glint.English" />
+  </ItemGroup>
+
+  <!-- Compile the build task against the SDK's own Roslyn, never the app's .NET Framework references. -->
+  <UsingTask TaskName="PackEnglishText"
+             AssemblyFile="$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'PackEnglish.dll'))" />
+  <Target Name="BuildEnglishTask" Inputs="tools\PackEnglish.cs;$(MSBuildThisFileFullPath);$(MSBuildProjectFullPath)"
+          Outputs="$(IntermediateOutputPath)PackEnglish.dll">
+    <ItemGroup>
+      <TaskReference Include="$(NetCoreTargetingPackRoot)\Microsoft.NETCore.App.Ref\$(BundledNETCoreAppPackageVersion)\ref\net$(NETCoreAppMaximumVersion)\*.dll" />
+      <TaskReference Include="$(MSBuildToolsPath)\Microsoft.Build.Framework.dll;$(MSBuildToolsPath)\Microsoft.Build.Utilities.Core.dll" />
+      <TaskReference Include="$(RoslynTargetsPath)\bincore\Microsoft.CodeAnalysis.dll;$(RoslynTargetsPath)\bincore\Microsoft.CodeAnalysis.CSharp.dll" />
+    </ItemGroup>
+    <Csc Sources="tools\PackEnglish.cs" References="@(TaskReference)" TargetType="library" NoStandardLib="true"
+         OutputAssembly="$(IntermediateOutputPath)PackEnglish.dll" />
+  </Target>
+
+  <!-- A removed file can shift every following ID, even if all remaining sources are unchanged. -->
+  <Target Name="EnglishInputs">
+    <WriteLinesToFile File="$(IntermediateOutputPath)english.inputs" Lines="@(EnglishSource);$(DefineConstants);$(NETCoreSdkVersion)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+  <Target Name="PackGlintEnglish" BeforeTargets="PrepareResources" DependsOnTargets="BuildEnglishTask;EnglishInputs"
+          Inputs="@(EnglishSource);$(IntermediateOutputPath)english.inputs;$(IntermediateOutputPath)PackEnglish.dll"
+          Outputs="@(PackedSource);$(IntermediateOutputPath)english.deflate">
+    <PackEnglishText Sources="@(EnglishSource)" Destinations="@(PackedSource)" Defines="$(DefineConstants);GLINT_PACKED_ENGLISH"
+                     Resource="$(IntermediateOutputPath)english.deflate" />
+    <ItemGroup>
+      <Compile Remove="@(EnglishSource)" />
+      <Compile Include="@(PackedSource)" />
+      <FileWrites Include="@(PackedSource);$(IntermediateOutputPath)english.inputs;$(IntermediateOutputPath)english.deflate;$(IntermediateOutputPath)PackEnglish.dll" />
+    </ItemGroup>
+  </Target>
+</Project>

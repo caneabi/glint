@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Reflection;
@@ -89,6 +90,24 @@ namespace Glint
         {
             return Task.Run(() => LanguagePacks.Install(tag, Folder, LanguagePacks.Fetch));
         }
+
+#if GLINT_PACKED_ENGLISH
+        static readonly string[] englishText = ReadEnglish();
+
+        static string[] ReadEnglish()
+        {
+            using (var stream = typeof(L).Assembly.GetManifestResourceStream("Glint.English"))
+            using (var unpack = new DeflateStream(stream, CompressionMode.Decompress))
+            using (var reader = new BinaryReader(unpack))
+            {
+                var text = new string[reader.ReadInt32()];
+                for (int i = 0; i < text.Length; i++) text[i] = reader.ReadString();
+                return text;
+            }
+        }
+
+        public static string T(int key) => T(englishText[key]);
+#endif
 
         public static string T(string english)
         {
