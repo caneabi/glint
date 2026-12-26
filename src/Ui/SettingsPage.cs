@@ -9,7 +9,7 @@ namespace Glint
     class SettingsPage : Panel
     {
         public const int CardX = Ui.Pad, CardY = 72, RowH = Ui.RowH, LabelW = 170;
-        class Row { public string Label; public Control[] Right; public Control Stretch, Block; public float LabelWidth; public int H = RowH, Gap; }
+        class Row { public string Label; public Func<string> DynamicLabel; public Control[] Right; public Control Stretch, Block; public float LabelWidth; public int H = RowH, Gap; }
         internal SettingsViewport Viewport { get; set; }
         readonly string title, subtitle;
         readonly List<Row> rows = new List<Row>();
@@ -36,6 +36,8 @@ namespace Glint
         }
 
         public void AddRow(string label, params Control[] right) { Add(label, null, right); }
+        public void AddRow(Func<string> label, params Control[] right) { Add(null, null, right, label); }
+        internal string LabelAt(int i) { return rows[i].DynamicLabel?.Invoke() ?? rows[i].Label; }
 
         public void AddBlock(string label, Control block, int height)
         {
@@ -47,9 +49,9 @@ namespace Glint
         // The stretch control takes the room left next to the label.
         public void AddStretch(string label, Control stretch, params Control[] right) { Add(label, stretch, right); }
 
-        void Add(string label, Control stretch, Control[] right)
+        void Add(string label, Control stretch, Control[] right, Func<string> dynamicLabel = null)
         {
-            Take(new Row { Label = label, Right = right, Stretch = stretch });
+            Take(new Row { Label = label, DynamicLabel = dynamicLabel, Right = right, Stretch = stretch });
             foreach (var c in right) Controls.Add(c);
             if (stretch != null) Controls.Add(stretch);
             Reflow();
@@ -123,7 +125,7 @@ namespace Glint
                 if (i > 0 && rows[i].Gap == 0) Ui.Hairline(g, CardX + 14, y, (int)w - CardX, y);
                 using (var b = new SolidBrush(Ui.Text))
                 using (var sf = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
-                    g.DrawString(rows[i].Label, Ui.Font, b, new RectangleF(CardX + 14, y, Math.Max(10, rows[i].LabelWidth), RowH), sf);
+                    g.DrawString(LabelAt(i), Ui.Font, b, new RectangleF(CardX + 14, y, Math.Max(10, rows[i].LabelWidth), RowH), sf);
                 y += rows[i].H;
             }
             base.OnPaint(e);

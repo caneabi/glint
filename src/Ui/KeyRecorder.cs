@@ -51,20 +51,22 @@ namespace Glint
             set { this.value = value; Stop(); }
         }
 
-        void Stop()
+        void Stop(bool commit = false)
         {
-            if (recording && Tray.Instance != null) Tray.Instance.RegisterAll();
+            bool restore = recording || commit;
             recording = false;
             if (KeyHook.Recorder == (Action<Keys>)RecordKey) KeyHook.Recorder = null;
             BackColor = Idle;
             Text = Settings.Pretty(value);
+            try { if (commit) Recorded?.Invoke(); }
+            finally { if (restore && KeyHook.Recorder == null) Tray.Instance?.RegisterAll(); }
         }
 
         void RecordKey(Keys k)
         {
+            if (!recording || KeyHook.Recorder != (Action<Keys>)RecordKey) return;
             value = Settings.KeyName(k);
-            Stop();
-            if (Recorded != null) Recorded();
+            Stop(true);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -84,8 +86,8 @@ namespace Glint
             if (clearDown)
             {
                 clearDown = false; clearHot = false;
-                Value = "";
-                if (Recorded != null) Recorded();
+                value = "";
+                Stop(true);
                 return;
             }
             if (recording) { Stop(); return; }

@@ -536,6 +536,7 @@ namespace Glint
                     Check(!bar.Visible && page.Top == 0 && page.Width == viewport.Width, "Scrollbar hides after resizing");
                 }
                 SettingsForm.NoSave = true;
+                SettingsChecks();
                 using (var form = new SettingsForm())
                 {
                     form.StartPosition = FormStartPosition.Manual;

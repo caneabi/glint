@@ -24,6 +24,7 @@ namespace Glint
         readonly List<SettingsPage> pages = new List<SettingsPage>();
         readonly Dictionary<string, KeyRecorder> boxes = new Dictionary<string, KeyRecorder>(), previewBoxes = new Dictionary<string, KeyRecorder>(), panelBoxes = new Dictionary<string, KeyRecorder>();
         readonly Dictionary<KeyRecorder, Destination> destRecorders = new Dictionary<KeyRecorder, Destination>();
+        internal Func<string, bool> ShortcutTaken = key => Tray.Instance?.IsTaken(key) == true;
         Rectangle closeRect;
         int current, hoverItem = -1; bool hoverClose;
 
@@ -69,7 +70,7 @@ namespace Glint
             int page = current;
             SuspendLayout();
             foreach (var old in pages) { var host = old.Viewport; Controls.Remove(host); host.Dispose(); }
-            pages.Clear(); boxes.Clear(); previewBoxes.Clear(); panelBoxes.Clear(); destRecorders.Clear();
+            pages.Clear(); boxes.Clear(); previewBoxes.Clear(); panelBoxes.Clear();
             BuildPages(page);
             ResumeLayout();
             if (Tray.Instance != null) Tray.Instance.RefreshMenu();
@@ -115,7 +116,7 @@ namespace Glint
             updates.Changed = () => { s.AutoUpdate = updates.On; s.Save(); };
             p.AddRow(L.T("Check for updates automatically"), updates);
             var channel = new Segmented(new[] { "stable", "nightly" }, new[] { "Stable", "Nightly" }, s.UpdateChannel, 150);
-            channel.Changed = () => { s.UpdateChannel = channel.Value; s.Save(); };
+            channel.Changed = () => { s.UpdateChannel = channel.Value; s.Save(); Invalidate(); };
             p.AddRow(L.T("Update channel"), channel);
 
             p = NewPage(L.T("Capture"), size, L.T("How captures behave."));
@@ -197,7 +198,7 @@ namespace Glint
             p = NewPage(L.T("Info"), size, L.T("Version, logs and setup."));
             var checkNow = new PillButton(L.T("Check now"), 110);
             checkNow.Changed = () => Updater.Check(true);
-            p.AddRow(L.T("Version ") + Updater.CurrentText, checkNow);
+            p.AddRow(() => L.T("Version ") + Updater.CurrentText, checkNow);
             var logs = new PillButton(L.T("Open"), 110);
             logs.Changed = Log.Open;
             p.AddRow(L.T("Open logs"), logs);
@@ -249,6 +250,7 @@ namespace Glint
         void BuildUploadPage()
         {
             var s = Settings.Current;
+            destRecorders.Clear();
             uploadPage.Reset();
             var active = Uploader.Active;
             foreach (var dest in s.Destinations)
@@ -257,7 +259,7 @@ namespace Glint
                 var on = new Toggle(d == active);
                 on.Changed = () => { s.ActiveDestination = d.Id; s.Save(); BeginInvoke(new Action(BuildUploadPage)); };
                 var rec = new KeyRecorder(d.Hotkey) { Width = Ui.S(118), Height = Ui.S(28) };
-                rec.Recorded = () => { d.Hotkey = rec.Value; s.Save(); CheckGlobal(rec); };
+                rec.Recorded = () => CheckGlobal(rec);
                 rec.Taken = Tray.Instance != null && Tray.Instance.Failed.Contains("upload:" + d.Id);
                 destRecorders[rec] = d;
                 var edit = new IconButton("pencil", 24);
@@ -324,16 +326,19 @@ namespace Glint
         void CheckGlobal(KeyRecorder rec)
         {
             var s = Settings.Current;
+            // KeyRecorder keeps Glint's own bindings suspended until this callback returns.
+            rec.Taken = rec.Value != "" && ShortcutTaken(rec.Value);
             string moved = null;
             if (rec.Value != "")
             {
                 foreach (var kv in boxes)
                     if (kv.Value != rec && kv.Value.Value == rec.Value) { kv.Value.Value = ""; kv.Value.Taken = false; moved = L.T(Settings.Labels[kv.Key]); }
                 foreach (var kv in destRecorders)
-                    if (kv.Key != rec && kv.Key.Value == rec.Value) { kv.Key.Value = ""; kv.Key.Taken = false; kv.Value.Hotkey = ""; s.Save(); moved = "Upload " + kv.Value.Name; }
+                    if (kv.Key != rec && kv.Key.Value == rec.Value) { kv.Key.Value = ""; kv.Key.Taken = false; kv.Value.Hotkey = ""; moved = L.T("Upload") + " " + kv.Value.Name; }
             }
-            bool ours = s.Hotkeys.ContainsValue(rec.Value) || s.Destinations.Any(d => d.Hotkey == rec.Value);
-            rec.Taken = rec.Value != "" && !ours && Tray.Instance != null && Tray.Instance.IsTaken(rec.Value);
+            if (destRecorders.TryGetValue(rec, out var destination)) destination.Hotkey = rec.Value;
+            StoreKeys();
+            s.Save();
             rec.Invalidate();
             if (rec.Taken) ShowBanner(L.T("Windows or another app already uses these keys"), 4000, true, null);
             else if (moved != null) ShowBanner(string.Format(L.T("Removed from “{0}”"), moved), 3000, false, null);
