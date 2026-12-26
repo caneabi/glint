@@ -33,21 +33,25 @@ namespace Glint
             return b;
         }
 
-        static bool? win11;
-        static bool Win11
+        static int? windowsBuild;
+        static int WindowsBuild
         {
             get
             {
-                if (!win11.HasValue)
+                if (!windowsBuild.HasValue)
                 {
                     int build = 0;
                     var v = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", "0") as string;
                     int.TryParse(v, out build);
-                    win11 = build >= 22000;
+                    windowsBuild = build;
                 }
-                return win11.Value;
+                return windowsBuild.Value;
             }
         }
+
+        // Older versions of Windows replace excluded windows with black rectangles.
+        public static bool ExcludeFromCapture(IntPtr handle) =>
+            WindowsBuild >= 19041 && Native.SetWindowDisplayAffinity(handle, 0x11);
 
         static bool IsBlank(Bitmap b)
         {
@@ -185,7 +189,7 @@ namespace Glint
                         g.CompositingMode = CompositingMode.SourceCopy;
                         g.DrawImage(raw, new Rectangle(0, 0, bounds.Width, bounds.Height), crop, GraphicsUnit.Pixel);
                     }
-                    bool rounded = Win11 && !Native.IsZoomed(h);
+                    bool rounded = WindowsBuild >= 22000 && !Native.IsZoomed(h);
                     int radius = rounded ? (int)Math.Ceiling(8 * Native.GetDpiForWindow(h) / 96.0) + 1 : 0;
                     if (!IsBlank(result) && Settings.Current.WindowBg != "trim")
                     {

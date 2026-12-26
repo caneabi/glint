@@ -42,12 +42,19 @@ namespace Glint
             try
             {
                 var s = Settings.Current = new Settings();
+                File.WriteAllText(file, "version=3\nmaxScroll=50000\n");
+                Settings.Load();
+                Check(!s.ManualScroll && s.MaxScroll == 50000, "Existing settings default to automatic scrolling");
                 s.Hotkeys["Area"] = "Ctrl+F6";
                 var destination = new Destination { Name = "Example", Hotkey = "Ctrl+F7" };
                 s.Destinations.Add(destination);
                 using (var form = new SettingsForm { StartPosition = FormStartPosition.Manual, Location = new Point(-10000, -10000) })
                 {
                     form.Show();
+                    var mode = OpenPage(form, 1).Controls.OfType<Segmented>().Single(c => c.Value == "auto");
+                    mode.Index = 1;
+                    mode.Changed();
+                    Check(s.ManualScroll, "Capture page switches to manual scrolling");
                     var channel = OpenPage(form, 0).Controls.OfType<Segmented>().Single();
                     foreach (int index in new[] { 1, 0 })
                     {
@@ -90,6 +97,8 @@ namespace Glint
                 }
                 Settings.Current = new Settings();
                 Settings.Load();
+                Check(Settings.Current.ManualScroll && Settings.Current.MaxScroll == 50000,
+                    "Scroll mode and height survive reloading settings");
                 Check(Settings.Current.Hotkeys["Area"] == "Ctrl+F6" && Settings.Current.Destinations.Single().Hotkey == "",
                     "Shortcut reassignment survives reloading settings");
             }

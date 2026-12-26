@@ -25,6 +25,7 @@ namespace Glint
             return false;
         }
         Rectangle lastArea = Rectangle.Empty;
+        ScrollCapture scrolling;
         public static Tray Instance;
         public static bool RelaunchRequested;
         public const string ShowEventName = "Local\\Glint.ShowSettings.v1", QuitEventName = "Local\\Glint.Quit.v1";
@@ -69,7 +70,8 @@ namespace Glint
             icon.ContextMenuStrip = BuildMenu();
             icon.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenSettings(); };
             KeyHook.Install();
-            KeyHook.Intercept = FloatingPreview.GlobalKey;
+            KeyHook.Intercept = key => scrolling == null ? FloatingPreview.GlobalKey(key)
+                : key == Keys.Escape ? (Action)scrolling.Stop : null;
             sink.Pressed = i => { if (i >= 0 && i < actions.Count) Run(actions[i]); };
             RegisterAll();
             foreach (var f in files) OpenPath(f);
@@ -227,6 +229,7 @@ namespace Glint
 
         public void Run(string a)
         {
+            if (scrolling != null || quitting) return;
             if (a.StartsWith("upload:"))
             {
                 UploadTo(Settings.Current.Destinations.FirstOrDefault(x => "upload:" + x.Id == a));
@@ -270,16 +273,15 @@ namespace Glint
                     Overlay.Active = true;
                     picker.Show();
                     break;
-                case "Scrolling": Select(false, r2 => { r2.Item2.Dispose(); StartScrolling(r2.Item1); }); break;
+                case "Scrolling": Select(false, areaSelected: StartScrolling); break;
             }
         }
 
-        public static void Select(bool windowMode, Action<Tuple<Rectangle, Bitmap>> done)
+        static void Select(bool windowMode, Action<Tuple<Rectangle, Bitmap>> done = null, Action<Rectangle> areaSelected = null)
         {
             if (Overlay.Active) return;
-            var o = new Overlay(windowMode);
+            var o = new Overlay(windowMode) { Done = done, AreaSelected = areaSelected };
             Overlay.Active = true;
-            o.Done = done;
             o.Show();
         }
 
@@ -313,11 +315,16 @@ namespace Glint
 
         async void StartScrolling(Rectangle r)
         {
-            Toast.Show(L.T("Scrolling starts, Esc stops"), 900);
-            await Task.Delay(1100);
-            var result = await ScrollCapture.Run(r, Settings.Current.MaxScroll);
-            if (result.Image != null) Deliver(result.Image);
-            if (result.Incomplete) Toast.Show(L.T("Capture incomplete: could not align images."), 4500);
+            scrolling = new ScrollCapture();
+            try
+            {
+                var s = Settings.Current;
+                var result = await scrolling.Run(r, s.MaxScroll, s.ManualScroll);
+                if (result.Image != null) Deliver(result.Image);
+                if (result.Incomplete) Toast.Show(L.T("Capture incomplete: could not align images."), 4500);
+            }
+            catch (Exception ex) { Toast.Error(L.T("Scrolling capture failed"), "Scrolling capture", ex); }
+            finally { scrolling = null; }
         }
 
         async void Deliver(Bitmap b, string action = null)

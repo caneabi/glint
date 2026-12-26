@@ -128,6 +128,10 @@ namespace Glint
             var colorAfter = new Segmented(new[] { "panel", "copy" }, new[] { L.T("Panel"), L.T("Copy only") }, s.ColorAfter, 230);
             colorAfter.Changed = () => s.ColorAfter = colorAfter.Value;
             p.AddRow(L.T("After picking a color"), colorAfter);
+            var mode = new Segmented(new[] { "auto", "manual" }, new[] { L.T("Automatic"), L.T("Manual") },
+                s.ManualScroll ? "manual" : "auto", 230);
+            mode.Changed = () => s.ManualScroll = mode.Value == "manual";
+            p.AddRow(L.T("Scrolling capture"), mode);
             string[] heights = { "20000", "50000", "100000", "200000" };
             string nearest = heights.OrderBy(h => Math.Abs(int.Parse(h) - s.MaxScroll)).First();
             var scroll = new Segmented(heights, new[] { "20k", "50k", "100k", "200k" }, nearest, 230);

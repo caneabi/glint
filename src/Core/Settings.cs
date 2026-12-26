@@ -57,6 +57,7 @@ namespace Glint
         public string LinkFormat = "url"; // url | markdown
         public bool GlassBlur = true; // off: glass windows use a plain color
         public int MaxScroll = 20000;
+        public bool ManualScroll;
         public List<string> ColorHistory = new List<string>();
         public static Settings Current = new Settings();
 
@@ -120,6 +121,7 @@ namespace Glint
                     else if (k == "linkFormat") Current.LinkFormat = v == "markdown" ? "markdown" : "url";
                     else if (k == "colorAfter") Current.ColorAfter = v == "copy" ? "copy" : "panel";
                     else if (k == "maxScroll") int.TryParse(v, out Current.MaxScroll);
+                    else if (k == "manualScroll") Current.ManualScroll = v == "1";
                     else if (k == "colorHistory") Current.ColorHistory = v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).ToList();
                 }
                 if (!v2 && Current.Hotkeys["Area"] == "Ctrl+Shift+D2") Current.Hotkeys["Area"] = "PrintScreen";
@@ -189,6 +191,7 @@ namespace Glint
             Write("linkFormat", LinkFormat);
             Flag("glassBlur", GlassBlur);
             Write("maxScroll", MaxScroll.ToString());
+            Flag("manualScroll", ManualScroll);
             Write("colorHistory", string.Join(",", ColorHistory));
             Write("jpegQuality", JpegQuality.ToString());
             Write("outputScale", OutputScale.ToString());

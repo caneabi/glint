@@ -14,7 +14,7 @@ namespace Glint
         Toast(string text, int ms, bool error)
         {
             this.text = text; isError = error;
-            FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true;
+            FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual; BackColor = Ui.Side; DoubleBuffered = true;
             if (error) Cursor = Cursors.Hand;
             using (var f = new Font("Segoe UI", 10f))
@@ -33,11 +33,12 @@ namespace Glint
                 Region = new Region(p);
             }
             var t = new Timer { Interval = ms };
-            t.Tick += delegate { t.Dispose(); Close(); };
+            Disposed += delegate { t.Dispose(); };
+            t.Tick += delegate { Close(); };
             t.Start();
         }
         protected override bool ShowWithoutActivation { get { return true; } }
-        protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ExStyle |= 0x08000000 | 0x80; return c; } }
+        protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ExStyle |= 0x08000000 | 0x80 | 0x8; return c; } }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -73,6 +74,24 @@ namespace Glint
         {
             (Form.ActiveForm as ResizableForm)?.HideBanner();
             if (current != null && !current.IsDisposed) current.Close();
+        }
+        public static Toast CaptureHint(Rectangle area, string text)
+        {
+            Dismiss();
+            var hint = new Toast(text, 2200, false) { Enabled = false };
+            var screen = Screen.FromRectangle(area).WorkingArea;
+            area.Inflate(4, 4);
+            foreach (int y in new[] { screen.Bottom - hint.Height - 18, screen.Top + 18 })
+                foreach (int x in new[] { screen.Right - hint.Width - 18, screen.Left + 18 })
+                {
+                    hint.Location = new Point(x, y);
+                    if (area.IntersectsWith(hint.Bounds)) continue;
+                    ((Form)hint).Show();
+                    return hint;
+                }
+            // A full-screen selection leaves no safe corner for the hint.
+            if (Imaging.ExcludeFromCapture(hint.Handle)) ((Form)hint).Show();
+            return hint;
         }
         public static void Show(string text, int ms = 1600) { Present(text, ms, false); }
         public static void Action(string text, int ms, Action click) { Present(text, ms, false, click); }

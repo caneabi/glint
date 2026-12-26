@@ -12,6 +12,7 @@ namespace Glint
     class Overlay : Form
     {
         public Action<Tuple<Rectangle, Bitmap>> Done;
+        public Action<Rectangle> AreaSelected;
         static readonly Color Accent = Color.FromArgb(255, 94, 91);
         readonly bool frozen;
         readonly bool pickOnly; // opened as color picker, not from snipping
@@ -642,7 +643,7 @@ namespace Glint
                 if (!snap) { Update2(); return; }
                 var info = HoverInfo();
                 if (!info.HasValue) return;
-                if (!info.Value.Desktop) { FinishWindow(info.Value); return; }
+                if (!info.Value.Desktop && AreaSelected == null) { FinishWindow(info.Value); return; }
                 r = HoverWindow();
                 r.Intersect(new Rectangle(0, 0, Width, Height));
                 if (r.Width < 4) return;
@@ -663,6 +664,12 @@ namespace Glint
         void Finish(Rectangle r)
         {
             var screenR = new Rectangle(r.X + virt.X, r.Y + virt.Y, r.Width, r.Height);
+            if (AreaSelected != null)
+            {
+                Close();
+                AreaSelected(screenR);
+                return;
+            }
             Bitmap img;
             if (frozen) img = Imaging.Crop(shot, r);
             else { Hide(); Native.DwmFlush(); img = Imaging.Grab(screenR); }
