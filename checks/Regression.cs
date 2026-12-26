@@ -191,8 +191,9 @@ namespace Glint
         }
 
         [STAThread]
-        static int Main()
+        static int Main(string[] args)
         {
+            if (args.Length != 0) return VerifyRelease(args);
             try { Run(); return 0; }
             catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
         }
@@ -236,12 +237,7 @@ namespace Glint
 
         static UpdateRelease LocalRelease(byte[] bytes, string tag)
         {
-            string digest;
-            using (var sha = System.Security.Cryptography.SHA256.Create())
-                digest = BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
-            var data = new { tag_name = tag, assets = new[] { new { name = "Glint.exe", digest = "sha256:" + digest } } };
-            return UpdateRelease.Parse(new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(data),
-                false, new Version(1, 3, 0), "");
+            using (var stream = new MemoryStream(bytes)) return LocalRelease(UpdateRelease.ComputeDigest(stream), tag);
         }
 
         static void RejectUpdate(string path, UpdateRelease release, byte[] bytes, string test)
