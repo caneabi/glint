@@ -114,7 +114,8 @@ namespace Glint
             // Published builds use the matching Git revision, even if the branch moves.
             var info = Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
             string revision = info == null ? "" : info.InformationalVersion.Split('+').Last();
-            if (!Regex.IsMatch(revision, "^[0-9a-fA-F]{40}$")) revision = "refs/heads/nightly";
+            if (!Regex.IsMatch(revision, "^[0-9a-fA-F]{40}$"))
+                revision = Settings.Current.UpdateChannel == "nightly" ? "refs/heads/nightly" : "refs/heads/main";
             var req = (HttpWebRequest)WebRequest.Create("https://raw.githubusercontent.com/caneabi/glint/" + revision + "/languages/" + tag + ".json");
             req.UserAgent = "Glint";
             req.Timeout = req.ReadWriteTimeout = 15000;

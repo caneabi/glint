@@ -1,15 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
-using System.IO;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
-using System.Windows.Forms;
 
 namespace Glint
 {
@@ -60,7 +53,9 @@ namespace Glint
         [DllImport("user32")] public static extern IntPtr SetWindowsHookEx(int id, HookProc p, IntPtr mod, uint thread);
         [DllImport("user32")] public static extern bool UnhookWindowsHookEx(IntPtr h);
         [DllImport("user32")] public static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
+#if SELFTEST
         [DllImport("user32")] public static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra);
+#endif
         [DllImport("kernel32")] public static extern IntPtr GetModuleHandle(string n);
         [DllImport("user32")] public static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
         [DllImport("user32")] public static extern bool UpdateLayeredWindow(IntPtr h, IntPtr dst, ref Point pos, ref Size size, IntPtr src, ref Point srcPos, int key, ref BLENDFUNCTION b, int flags);

@@ -1,16 +1,8 @@
 using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
-using WinOcr = Windows.Media.Ocr;
-using WinImg = Windows.Graphics.Imaging;
 
 namespace Glint
 {
@@ -48,7 +40,6 @@ namespace Glint
             hoverTimer.Start();
         }
 
-        public Bitmap Image { get { return img; } }
         public Bitmap CurrentImage() { return img; }
         public int Percent { get { return (int)Math.Round(scale * 100); } }
         public void SetTip(string t, string key) { tip = t; tipKey = key; Invalidate(); }

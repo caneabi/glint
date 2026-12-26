@@ -77,7 +77,7 @@ namespace Glint
 
     sealed class CustomDestinationForm : DestinationEditor
     {
-        const int Margin0 = Ui.Pad, Gap = 20, BarH = 82;
+        const int Margin0 = Ui.Pad, Gap = 20;
         static readonly string[] BodyValues = { "none", "form", "urlencoded", "json", "xml", "binary" };
         readonly UiInput name, url, fileField, bodyText, urlTemplate, thumb, deletion, error;
         readonly Segmented method, bodyType;

@@ -1,10 +1,12 @@
 using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
-using System.IO;
 using Microsoft.Win32;
+#if SELFTEST
+using System.Collections.Generic;
+using System.IO;
+#endif
 
 namespace Glint
 {

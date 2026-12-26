@@ -2,10 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
-using System.IO;
-using System.Linq;
-using System.Windows.Forms;
 
 namespace Glint
 {
@@ -67,11 +63,6 @@ namespace Glint
             using (var pen = new Pen(color, stroke / k) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
                 g.DrawPath(pen, PathFor(name));
             g.Restore(st);
-        }
-
-        public static void Draw(Graphics g, string id, Rectangle r)
-        {
-            DrawLucide(g, Map[id], r.X + r.Width / 2f, r.Y + r.Height / 2f, r.Width * .56f, 1.5f, Color.FromArgb(230, 230, 232));
         }
     }
 }
