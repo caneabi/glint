@@ -5,6 +5,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Windows.Forms;
 using WinOcr = Windows.Media.Ocr;
 using WinImg = Windows.Graphics.Imaging;
 
@@ -20,6 +21,27 @@ namespace Glint
         public static string FailureMessage(Exception error)
         {
             return error is MissingLanguageException ? error.Message : L.T("Text recognition failed");
+        }
+
+        // The editor and the preview each dispose their own bitmap.
+        public static async Task<string> Copy(Bitmap b)
+        {
+            string text = await Recognize(b);
+            if (string.IsNullOrWhiteSpace(text)) return "";
+            Clipboard.SetText(text);
+            return text;
+        }
+
+        public static async void CopyAndNotify(Bitmap b)
+        {
+            try
+            {
+                string text = await Copy(b);
+                if (text == "") { Toast.Show(L.T("No text found")); return; }
+                Toast.Show(L.T("Text copied: ") + (text.Length > 48 ? text.Substring(0, 48) + "…" : text));
+            }
+            catch (Exception ex) { Toast.Error(FailureMessage(ex), "OCR", ex); }
+            finally { b.Dispose(); }
         }
 
         public static async Task<string> Recognize(Bitmap source)

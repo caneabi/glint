@@ -1,0 +1,34 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="tools\Workspace.cs" />
+    <WorkspaceInput Include="src\**\*.cs"
+        Exclude="src\App\*.cs;src\Ui\SettingsForm.cs;src\Ui\KeyRecorder.cs;src\Ui\UpdateDialog.cs;src\Platform\ReleaseSignature.cs;src\Platform\HotkeySink.cs" />
+    <WorkspaceSource Include="@(WorkspaceInput->'$(IntermediateOutputPath)english\%(Identity)')" />
+    <WorkspaceModule Include="$(IntermediateOutputPath)Glint.Workspace.netmodule" />
+    <EmbeddedResource Include="$(IntermediateOutputPath)Glint.Workspace.netmodule.deflate" LogicalName="Glint.Workspace.netmodule.deflate" />
+  </ItemGroup>
+  <Target Name="WorkspaceInputs" DependsOnTargets="PackGlintEnglish;ResolveReferences">
+    <WriteLinesToFile File="$(IntermediateOutputPath)workspace.inputs" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="@(WorkspaceSource);@(ReferencePath);$(AssemblyName);$(PlatformTarget);$(LangVersion);$(Optimize);$(CheckForOverflowUnderflow);$(TreatWarningsAsErrors)" />
+  </Target>
+  <Target Name="BuildWorkspace" BeforeTargets="PrepareResources" DependsOnTargets="WorkspaceInputs"
+          Inputs="@(WorkspaceSource);@(ReferencePath);$(IntermediateOutputPath)workspace.inputs;$(MSBuildThisFileFullPath);$(MSBuildProjectFullPath)"
+          Outputs="@(WorkspaceModule);@(WorkspaceModule->'%(Identity).deflate')">
+    <Csc Sources="@(WorkspaceSource)" References="@(ReferencePath)" TargetType="module" NoStandardLib="true" NoConfig="true"
+         ModuleAssemblyName="$(AssemblyName)" Platform="$(PlatformTarget)" DefineConstants="$(DefineConstants)" LangVersion="$(LangVersion)"
+         Optimize="$(Optimize)" CheckForOverflowUnderflow="$(CheckForOverflowUnderflow)" TreatWarningsAsErrors="$(TreatWarningsAsErrors)"
+         Deterministic="true" OutputAssembly="@(WorkspaceModule)" />
+    <DeflateGlintResource PrefixLength="true" Source="@(WorkspaceModule)" Destination="@(WorkspaceModule->'%(Identity).deflate')" />
+    <ItemGroup>
+      <Compile Remove="@(WorkspaceSource)" />
+      <AddModules Include="@(WorkspaceModule)" />
+      <FileWrites Include="@(WorkspaceModule);@(WorkspaceModule->'%(Identity).deflate');$(IntermediateOutputPath)workspace.inputs" />
+    </ItemGroup>
+  </Target>
+  <!-- The CLR module is already inside the executable. Do not copy it next to the EXE. -->
+  <Target Name="KeepWorkspaceEmbedded" AfterTargets="CoreCompile">
+    <ItemGroup>
+      <AddModules Remove="@(WorkspaceModule)" />
+    </ItemGroup>
+  </Target>
+</Project>

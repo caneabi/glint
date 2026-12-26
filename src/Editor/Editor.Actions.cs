@@ -9,6 +9,21 @@ namespace Glint
 {
     public partial class Editor
     {
+        internal static void OpenFile()
+        {
+            using (var d = new OpenFileDialog { Filter = L.T("Images").Replace("|", "") + "|*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif" })
+                if (d.ShowDialog() == DialogResult.OK) OpenPath(d.FileName);
+        }
+
+        internal static void OpenPath(string f)
+        {
+            try
+            {
+                new Editor(Imaging.Load(f)).Show();
+            }
+            catch (Exception ex) { Toast.Error(L.T("Could not open image"), "Opening " + f, ex); }
+        }
+
         async void RunOcr()
         {
             if (Busy("ocr")) return;
@@ -16,7 +31,7 @@ namespace Glint
             try
             {
                 string text;
-                using (var x = Export()) text = await Tray.OcrCopy(x);
+                using (var x = Export()) text = await Ocr.Copy(x);
                 if (IsDisposed) return;
                 if (text == "") Effect("ocr", ButtonFx.State.Fail, L.T("No text found"));
                 else Effect("ocr", ButtonFx.State.Done);

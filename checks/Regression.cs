@@ -193,6 +193,13 @@ namespace Glint
         [STAThread]
         static int Main(string[] args)
         {
+            Program.Initialize();
+            return RunChecks(args);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static int RunChecks(string[] args)
+        {
             if (args.Length != 0) return VerifyRelease(args);
             // Use the tray app's message loop so async continuations run on the UI thread.
             int result = 0;

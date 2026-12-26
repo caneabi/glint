@@ -20,7 +20,6 @@ namespace Glint
         [DllImport("user32")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int cy, uint f);
         [DllImport("user32")] public static extern bool EnumWindows(EnumProc p, IntPtr l);
         [DllImport("user32")] public static extern bool DestroyIcon(IntPtr h);
-        [DllImport("kernel32")] public static extern bool SetDefaultDllDirectories(uint flags);
         [DllImport("user32")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
         [StructLayout(LayoutKind.Sequential)] struct GUITHREADINFO { public int Size; public uint Flags; public IntPtr Active, Focus, Capture, MenuOwner, MoveSize, Caret; public RECT CaretRect; }
         public static bool CaretActive()

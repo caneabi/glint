@@ -748,7 +748,7 @@ namespace Glint
                     case Keys.P: new PinWindow(Export()).Show(); Close(); return true;
                     case Keys.U: RunUpload(Uploader.Active); return true;
                     case Keys.T: RunOcr(); return true;
-                    case Keys.O: Tray.Instance.OpenFile(); return true;
+                    case Keys.O: OpenFile(); return true;
                     case Keys.Oemplus: case Keys.Add: Zoom(1.25f); return true;
                     case Keys.OemMinus: case Keys.Subtract: Zoom(.8f); return true;
                     case Keys.D0: case Keys.NumPad0: fit = true; Invalidate(); return true;

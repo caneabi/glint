@@ -76,5 +76,6 @@
   </Target>
   <ImportGroup Condition="'$(MSBuildRuntimeType)' == 'Core' and '$(DesignTimeBuild)' != 'true' and ('$(Configuration)' == 'Release' or '$(RunChecks)' == 'true')">
     <Import Project="tools\PackEnglish.targets" />
+    <Import Project="tools\Workspace.targets" Condition="'$(GlintWorkspace)' != 'false'" />
   </ImportGroup>
 </Project>

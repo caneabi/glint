@@ -74,7 +74,7 @@ namespace Glint
                 : key == Keys.Escape ? (Action)scrolling.Stop : null;
             sink.Pressed = i => { if (i >= 0 && i < actions.Count) Run(actions[i]); };
             RegisterAll();
-            foreach (var f in files) OpenPath(f);
+            foreach (var f in files) Editor.OpenPath(f);
             showSignal = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, ShowEventName);
             quitSignal = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, QuitEventName);
             signalTimer.Tick += delegate { if (quitSignal.WaitOne(0)) Quit(); else if (showSignal.WaitOne(0)) OpenSettings(); };
@@ -122,7 +122,7 @@ namespace Glint
             more.DropDownItems.Add(capture("Delayed", "timer"));
             more.DropDownItems.Add(capture("Upload", "cloud-upload"));
             more.DropDownItems.Add(new ToolStripSeparator());
-            more.DropDownItems.Add(MenuKit.Item(L.T("Open image…"), OpenFile, "file"));
+            more.DropDownItems.Add(MenuKit.Item(L.T("Open image…"), Editor.OpenFile, "file"));
             more.DropDownItems.Add(MenuKit.Item(L.T("Load from clipboard"), LoadClipboard, "clipboard"));
             menu.Items.Add(more);
             menu.Items.Add(new ToolStripSeparator());
@@ -260,7 +260,7 @@ namespace Glint
                     });
                     break;
                 case "Window": Select(true, r2 => Deliver(r2.Item2)); break;
-                case "Ocr": Select(false, r2 => OcrAndCopy(r2.Item2)); break;
+                case "Ocr": Select(false, r2 => Ocr.CopyAndNotify(r2.Item2)); break;
                 case "Measure":
                     if (Overlay.Active) break;
                     var ruler = new Overlay(false, false, true);
@@ -290,27 +290,6 @@ namespace Glint
             var t = new System.Windows.Forms.Timer { Interval = ms };
             t.Tick += delegate { t.Stop(); t.Dispose(); a(); };
             t.Start();
-        }
-
-        // The editor and the preview each dispose their own bitmap.
-        public static async Task<string> OcrCopy(Bitmap b)
-        {
-            string text = await Ocr.Recognize(b);
-            if (string.IsNullOrWhiteSpace(text)) return "";
-            Clipboard.SetText(text);
-            return text;
-        }
-
-        public async void OcrAndCopy(Bitmap b)
-        {
-            try
-            {
-                string text = await OcrCopy(b);
-                if (text == "") { Toast.Show(L.T("No text found")); return; }
-                Toast.Show(L.T("Text copied: ") + (text.Length > 48 ? text.Substring(0, 48) + "…" : text));
-            }
-            catch (Exception ex) { Toast.Error(Ocr.FailureMessage(ex), "OCR", ex); }
-            finally { b.Dispose(); }
         }
 
         async void StartScrolling(Rectangle r)
@@ -346,21 +325,6 @@ namespace Glint
             }
             if (after == "thumbnail") { new FloatingPreview(b).Show(); return; }
             new Editor(b).Show();
-        }
-
-        public void OpenFile()
-        {
-            using (var d = new OpenFileDialog { Filter = L.T("Images").Replace("|", "") + "|*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif" })
-                if (d.ShowDialog() == DialogResult.OK) OpenPath(d.FileName);
-        }
-
-        public void OpenPath(string f)
-        {
-            try
-            {
-                new Editor(Imaging.Load(f)).Show();
-            }
-            catch (Exception ex) { Toast.Error(L.T("Could not open image"), "Opening " + f, ex); }
         }
 
         protected override void Dispose(bool disposing)

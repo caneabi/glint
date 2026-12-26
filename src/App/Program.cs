@@ -1,15 +1,33 @@
 using System;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
 namespace Glint
 {
-    static class Program
+    static partial class Program
     {
+        [DllImport("kernel32")] static extern bool SetDefaultDllDirectories(uint flags);
+        static partial void LoadWorkspace();
+
+        internal static void Initialize()
+        {
+            SetDefaultDllDirectories(0x800); // LOAD_LIBRARY_SEARCH_SYSTEM32
+            LoadWorkspace();
+        }
+
         [STAThread]
         static void Main(string[] args)
         {
-            Native.SetDefaultDllDirectories(0x800); // LOAD_LIBRARY_SEARCH_SYSTEM32
+            Initialize();
+            Run(args);
+        }
+
+        // Do not resolve workspace types before the module has been registered.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void Run(string[] args)
+        {
             Native.SetProcessDpiAwarenessContext(new IntPtr(-3));
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);

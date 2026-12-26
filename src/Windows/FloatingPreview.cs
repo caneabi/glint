@@ -204,7 +204,7 @@ namespace Glint
                 case "edit": handedOff = true; new Editor(img).Show(); Close(); break;
                 case "copy": case "save": _ = OutputAsync(id == "copy"); break;
                 case "upload": _ = UploadAsync(Uploader.Active); break;
-                case "ocr": handedOff = true; Tray.Instance.OcrAndCopy(img); Close(); break;
+                case "ocr": handedOff = true; Ocr.CopyAndNotify(img); Close(); break;
                 case "pin": handedOff = true; new PinWindow(img).Show(); Close(); break;
                 case "close": Close(); break;
             }
