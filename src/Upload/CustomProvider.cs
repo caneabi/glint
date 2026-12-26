@@ -16,8 +16,11 @@ namespace Glint
         static readonly Regex InputVar = new Regex(@"\{(filename|ext|mime|size|base64)(?::([^{}]*))?\}|\{random:([^{}]*)\}", RegexOptions.IgnoreCase);
         static readonly Random Rng = new Random();
 
-        // Shown after a test upload, deletion links work like passwords and stay out of the log.
+        // Deletion links belong to one upload and stay out of the log.
+        public string Deletion { get; private set; }
+#if SELFTEST
         public static string LastThumbnail, LastDeletion;
+#endif
 
         public static List<KeyValuePair<string, string>> ParseList(string stored)
         {
@@ -160,8 +163,11 @@ namespace Glint
                 throw;
             }
 
+            Deletion = FromResponse(d.DeleteUrl, res.Body, res.Headers, url);
+#if SELFTEST
+            LastDeletion = Deletion;
             LastThumbnail = FromResponse(d.ThumbUrl, res.Body, res.Headers, url);
-            LastDeletion = FromResponse(d.DeleteUrl, res.Body, res.Headers, url);
+#endif
 
             string template = d.UrlTemplate;
             if (string.IsNullOrWhiteSpace(template) && !string.IsNullOrWhiteSpace(d.JsonPath)) template = "{json:" + d.JsonPath.Trim() + "}";

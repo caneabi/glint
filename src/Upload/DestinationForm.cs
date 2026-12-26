@@ -1,35 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.IO;
-using System.Linq;
-using System.Net;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
-using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 namespace Glint
 {
-    class DestinationForm : ResizableForm
+    sealed class DestinationForm : DestinationEditor
     {
-        readonly Destination target;
         readonly Dictionary<string, UiInput> inputs = new Dictionary<string, UiInput>();
         readonly SettingsPage page;
-        readonly PillButton testBtn;
-        string status = "";
-        bool statusBad;
         Toggle allowHttp;
 
-        public static Form Open(Destination d) { return d.Type == "custom" ? (Form)new CustomDestinationForm(d) : new DestinationForm(d); }
-
-        public DestinationForm(Destination d)
+        public DestinationForm(Destination d) : base(d)
         {
-            target = d;
-            Text = L.T("Glint upload target");
-            StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false; Font = Ui.Font;
             var rows = new List<Tuple<string, string, bool>> { Tuple.Create("name", L.T("Name"), false) };
             if (d.Type == "zipline")
             {
@@ -117,23 +100,20 @@ namespace Glint
             }
             FitPage(body);
             int by = Ui.S(FooterH - 54);
-            testBtn = new PillButton(L.T("Test upload"), 120, 36) { BackColor = Ui.Bg, Location = new Point(Ui.S(Ui.Pad), by), Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+            var testBtn = new PillButton(L.T("Test upload"), 120, 36) { BackColor = Ui.Bg, Location = new Point(Ui.S(Ui.Pad), by), Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
             testBtn.Changed = RunTest;
             var cancel = new PillButton(L.T("Cancel"), 100, 36) { BackColor = Ui.Bg, Top = by };
-            cancel.Changed = () => { DialogResult = DialogResult.Cancel; Close(); };
+            cancel.Changed = CancelEdit;
             var ok = new PrimaryButton(L.T("Save"), Ui.S(110, 36)) { Top = by };
-            ok.Changed = () => { Apply(target); if (string.IsNullOrWhiteSpace(target.Name)) target.Name = target.TypeName; DialogResult = DialogResult.OK; Close(); };
+            ok.Changed = SaveTarget;
             footer.Controls.Add(testBtn); footer.Controls.Add(cancel); footer.Controls.Add(ok);
             okBtn = ok; cancelBtn = cancel;
             FitPage(body);
             footer.Paint += delegate(object s, PaintEventArgs e)
             {
-                string text = hint ?? status;
                 Ui.Prepare(e.Graphics);
                 e.Graphics.ScaleTransform(Ui.F, Ui.F);
-                using (var b = new SolidBrush(hint == null && statusBad ? Ui.Accent : Ui.Dim))
-                using (var sf = new StringFormat { Trimming = StringTrimming.EllipsisPath, FormatFlags = StringFormatFlags.NoWrap })
-                    e.Graphics.DrawString(text, Ui.Small, b, new RectangleF(Ui.Pad, 4, footer.Width / Ui.F - Ui.Pad * 2, 22), sf);
+                DrawStatus(e.Graphics, new RectangleF(Ui.Pad, 4, footer.Width / Ui.F - Ui.Pad * 2, 22));
             };
         }
 
@@ -141,7 +121,7 @@ namespace Glint
         readonly PassPanel footer;
         PrimaryButton okBtn;
         PillButton cancelBtn;
-        string hint;
+        protected override Control StatusArea => footer;
 
         void FitPage(Panel body)
         {
@@ -163,13 +143,13 @@ namespace Glint
             foreach (var v in vars)
             {
                 var chip = new VarChip(v.Item1, v.Item2) { Location = new Point(x, Ui.S(38)) };
-                chip.Hovered = text => { hint = text; footer.Invalidate(); };
+                chip.Hovered = ShowHint;
                 page.Controls.Add(chip);
                 x += chip.Width + Ui.S(4);
             }
         }
 
-        void Apply(Destination d)
+        protected override void Apply(Destination d)
         {
             foreach (var i in inputs) d.Set(i.Key, i.Value.Value);
             foreach (var a in extras) a(d);
@@ -177,52 +157,7 @@ namespace Glint
         }
 
 #if SELFTEST
-        public string Status { get { return status; } }
-#endif
-        public bool Testing { get; private set; }
-#if SELFTEST
         public void TestFill(string field, string value) { inputs[field].Value = value; }
-        public void TestStart() { RunTest(); }
-        public void TestSave() { Apply(target); DialogResult = DialogResult.OK; Close(); }
 #endif
-
-        async void RunTest()
-        {
-            if (Testing) return;
-            Testing = true;
-            var probe = target.Clone();
-            Apply(probe);
-            Log.Mask(probe);
-            statusBad = false;
-            status = L.T("Uploading a 1×1 px test image…"); footer.Invalidate();
-            try
-            {
-                string url = await Task.Run(() =>
-                {
-                    using (var ms = new MemoryStream())
-                    using (var b = new Bitmap(1, 1))
-                    {
-                        b.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
-                        return Uploader.Send(probe, ms.ToArray(), ".png", "image/png");
-                    }
-                });
-                status = L.T("Success: ") + url;
-                Log.Info("Test upload to " + probe.Name + ": " + url);
-            }
-            catch (Exception ex)
-            {
-                statusBad = true;
-                status = L.T("Failed, details are in the log");
-                Log.Error("Test upload to " + probe.Name + " (" + probe.TypeName + ")", ex);
-            }
-            Testing = false;
-            if (!IsDisposed) footer.Invalidate();
-        }
-
-        protected override bool ProcessCmdKey(ref Message m, Keys k)
-        {
-            if (k == Keys.Escape) { DialogResult = DialogResult.Cancel; Close(); return true; }
-            return base.ProcessCmdKey(ref m, k);
-        }
     }
 }

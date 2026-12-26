@@ -1,23 +1,15 @@
 using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Net;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 namespace Glint
 {
     static class Uploader
     {
-        static readonly Dictionary<string, IUploadProvider> Providers = new Dictionary<string, IUploadProvider> {
-            { "zipline", new ZiplineProvider() }, { "r2", new S3Provider() }, { "s3", new S3Provider() }, { "custom", new CustomProvider() }, { "discord", new DiscordProvider() } };
-
         static Uploader()
         {
             ServicePointManager.Expect100Continue = false;
@@ -87,17 +79,43 @@ namespace Glint
             finally { try { File.Delete(temp); } catch (IOException) { } }
         }
 
+        internal static Task<(string Link, string Deletion)> TestAsync(Destination probe)
+        {
+            return Task.Run(() =>
+            {
+                using (var ms = new MemoryStream())
+                using (var b = new Bitmap(1, 1))
+                {
+                    b.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                    return SendWithDetails(probe, ms.ToArray(), ".png", "image/png", 1, 1);
+                }
+            });
+        }
+
+#if SELFTEST
         public static string FileName(string ext) { return FileNames.ForUpload(ext, 0, 0); }
+#endif
 
         public static string Send(Destination d, byte[] data, string ext, string mime, int width = 0, int height = 0)
         {
-            IUploadProvider p;
-            if (!Providers.TryGetValue(d.Type, out p)) throw new InvalidOperationException("Unknown destination type: " + d.Type);
+            return SendWithDetails(d, data, ext, mime, width, height).Link;
+        }
+
+        static (string Link, string Deletion) SendWithDetails(Destination d, byte[] data, string ext, string mime, int width, int height)
+        {
+            IUploadProvider p = d.Type switch
+            {
+                "zipline" => new ZiplineProvider(),
+                "r2" or "s3" => new S3Provider(),
+                "custom" => new CustomProvider(),
+                "discord" => new DiscordProvider(),
+                _ => throw new InvalidOperationException("Unknown destination type: " + d.Type)
+            };
             string url = p.Upload(d, data, FileNames.ForUpload(ext, width, height), mime);
             Uri parsed;
             if (!Uri.TryCreate((url ?? "").Trim(), UriKind.Absolute, out parsed) || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps))
                 throw new InvalidOperationException("Server returned an invalid link: " + (url != null && url.Length > 200 ? url.Substring(0, 200) : url));
-            return url.Trim();
+            return (url.Trim(), (p as CustomProvider)?.Deletion);
         }
 
         public static void ShowMenu(Action<Destination> pick)

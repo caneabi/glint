@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Globalization;
@@ -152,13 +153,13 @@ namespace Glint
             var watch = System.Diagnostics.Stopwatch.StartNew();
             while (!ready())
             {
-                if (watch.ElapsedMilliseconds > 4000) throw new Exception("Language animation timed out");
+                if (watch.ElapsedMilliseconds > 4000) throw new Exception("UI action timed out");
                 Application.DoEvents();
                 System.Threading.Thread.Sleep(10);
             }
         }
 
-        static void DownloadFeedback(string dir, Func<string, Stream> local)
+        static void DownloadFeedback(string dir, Func<string, Dictionary<string, string>> local)
         {
             using (var picker = new LanguagePicker("en"))
             using (var popup = picker.CreatePopup())
@@ -334,10 +335,54 @@ namespace Glint
             finally { Directory.Delete(dir, true); }
         }
 
+        static void Uploads()
+        {
+            using (var stream = new MemoryStream(new byte[8193]))
+            {
+                Check(stream.ReadLimited(8193).Length == 8193, "Response at size limit");
+                stream.Position = 0;
+                try { stream.ReadLimited(8192); throw new Exception("Oversized response accepted"); }
+                catch (InvalidDataException) { Check(stream.CanRead, "Oversized response rejected without closing caller's stream"); }
+            }
+            var unsaved = new Destination { Token = "test-key-123" };
+            Check(Log.Scrub(unsaved.Token, unsaved) == "***" && Log.Scrub(unsaved.Token) == unsaved.Token,
+                "Redact credentials only for the current upload test");
+
+            // Optional loopback server. POST /api/upload and / both return
+            // {"files":[{"url":"https://example.test/image.png"}],"url":"https://example.test/image.png","delete":"delete-only"}.
+            if (!ushort.TryParse(Environment.GetEnvironmentVariable("GLINT_CHECK_UPLOAD_PORT"), out var port)) return;
+            string folder = Log.Folder;
+            Log.Folder = Path.Combine(Path.GetTempPath(), "Glint test " + Guid.NewGuid().ToString("N"));
+            try
+            {
+                foreach (string type in new[] { "zipline", "custom" })
+                {
+                    var target = new Destination { Type = type, Url = "http://127.0.0.1:" + port, DeleteUrl = "{json:delete}" };
+                    using (var editor = DestinationEditor.Open(target))
+                    {
+                        editor.Show();
+                        editor.TestStart();
+                        PumpUntil(() => !editor.Testing);
+                        Check(editor.Status.Contains("https://example.test/image.png") && target.Name == "" &&
+                            editor.Status.Contains("delete-only") == (type == "custom"), "Test without saving " + type);
+                        editor.TestSave();
+                        Check(target.Name == target.TypeName && editor.DialogResult == DialogResult.OK, "Save " + type);
+                    }
+                }
+                Check(!File.ReadAllText(Log.FilePath).Contains("delete-only"), "Keep deletion links out of logs");
+            }
+            finally
+            {
+                if (Directory.Exists(Log.Folder)) Directory.Delete(Log.Folder, true);
+                Log.Folder = folder;
+            }
+        }
+
         static void Run()
         {
             AreaShortcuts();
             Updates();
+            Uploads();
             var originals = File.ReadAllLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", "lucide.paths"));
             Check(originals.Length == IconData.Paths.Count, "All vector icons present");
             foreach (var line in originals)
@@ -432,32 +477,32 @@ namespace Glint
                     }
                 }
                 Ui.F = scale;
-                Func<string, Stream> local = tag => File.OpenRead(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "languages", tag + ".json"));
-                if (Environment.GetEnvironmentVariable("GLINT_CHECK_POPUP") == "1") DownloadFeedback(dir, local);
-                using (var original = local("en"))
+                Dictionary<string, string> Local(string tag)
                 {
-                    var keys = LanguagePacks.Read(original);
-                    foreach (var tag in new[] { "de", "ru" })
-                    using (var pack = local(tag))
-                    {
-                        var translations = LanguagePacks.Read(pack);
-                        Check(translations.Count == keys.Count && System.Linq.Enumerable.All(keys.Keys, translations.ContainsKey),
-                            "Complete language pack: " + tag);
-                    }
+                    using (var input = File.OpenRead(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "languages", tag + ".json")))
+                        return LanguagePacks.Read(input);
                 }
-                LanguagePacks.Install("ru", dir, local);
+                if (Environment.GetEnvironmentVariable("GLINT_CHECK_POPUP") == "1") DownloadFeedback(dir, Local);
+                var keys = Local("en");
+                foreach (var tag in new[] { "de", "ru" })
+                {
+                    var translations = Local(tag);
+                    Check(translations.Count == keys.Count && System.Linq.Enumerable.All(keys.Keys, translations.ContainsKey),
+                        "Complete language pack: " + tag);
+                }
+                LanguagePacks.Install("ru", dir, Local);
                 Check(!File.Exists(Path.Combine(dir, "de.json")), "Only selected pack installed");
                 L.Load("auto", new CultureInfo("ru-RU"), dir);
                 Check(L.T("Language") == "Язык" && !L.NeedsDownload("ru"), "Offline Russian");
-                try { LanguagePacks.Install("ru", dir, tag => new MemoryStream(new byte[524289])); throw new Exception("Size limit"); }
+                try { LanguagePacks.Install("ru", dir, tag => LanguagePacks.Read(new MemoryStream(new byte[524289]))); throw new Exception("Size limit"); }
                 catch (InvalidDataException) { }
-                try { LanguagePacks.Install("ru", dir, tag => new MemoryStream(new byte[] { 123 })); throw new Exception("Malformed download"); }
+                try { LanguagePacks.Install("ru", dir, tag => LanguagePacks.Read(new MemoryStream(new byte[] { 123 }))); throw new Exception("Malformed download"); }
                 catch (InvalidDataException) { }
                 L.Load("ru", fr, dir);
                 Check(L.T("Language") == "Язык", "Failed download preserves installed pack");
-                try { LanguagePacks.Install("../de", dir, local); throw new Exception("Bad tag accepted"); }
+                try { LanguagePacks.Install("../de", dir, Local); throw new Exception("Bad tag accepted"); }
                 catch (ArgumentException) { }
-                LanguagePacks.Install("de", dir, local);
+                LanguagePacks.Install("de", dir, Local);
                 L.Load("de", fr, dir);
                 Check(L.T("Images") == "Bilder" && string.Format(L.T("OCR error: {0}"), 17) == "OCR-Fehler: 17",
                     "Localized image dialog and OCR error");

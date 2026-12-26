@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Glint
@@ -77,11 +75,10 @@ namespace Glint
         }
     }
 
-    class CustomDestinationForm : ResizableForm
+    sealed class CustomDestinationForm : DestinationEditor
     {
         const int Margin0 = Ui.Pad, Gap = 20, BarH = 82;
         static readonly string[] BodyValues = { "none", "form", "urlencoded", "json", "xml", "binary" };
-        readonly Destination target;
         readonly UiInput name, url, fileField, bodyText, urlTemplate, thumb, deletion, error;
         readonly Segmented method, bodyType;
         readonly KeyValueEditor urlParams, headers, bodyArgs;
@@ -90,27 +87,9 @@ namespace Glint
         readonly PrimaryButton ok;
         readonly List<VarChip> chips = new List<VarChip>();
         readonly List<Tuple<string, RectangleF>> labels = new List<Tuple<string, RectangleF>>();
-        string status = "", hint;
-        bool statusBad;
 
-        public bool Testing { get; private set; }
-#if SELFTEST
-        public string Status { get { return status; } }
-#endif
-#if SELFTEST
-        public void TestStart() { RunTest(); }
-#endif
-
-        public void ShowNotice(string text) { status = text; Invalidate(); }
-#if SELFTEST
-        public void TestSave() { Apply(target); DialogResult = DialogResult.OK; Close(); }
-#endif
-
-        public CustomDestinationForm(Destination d)
+        public CustomDestinationForm(Destination d) : base(d)
         {
-            target = d;
-            Text = L.T("Glint upload target");
-            StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false; Font = Ui.Font;
             FitModal();
 
             name = Add(new UiInput(d.Name, false, 100));
@@ -145,16 +124,16 @@ namespace Glint
             foreach (var v in vars)
             {
                 var chip = new VarChip(v.Item1, v.Item2);
-                chip.Hovered = text => { hint = text; Invalidate(); };
+                chip.Hovered = ShowHint;
                 chips.Add(chip); Controls.Add(chip);
             }
 
             testBtn = new PillButton(L.T("Test upload"), 120, 36) { BackColor = Ui.Bg };
             testBtn.Changed = RunTest;
             cancel = new PillButton(L.T("Cancel"), 100, 36) { BackColor = Ui.Bg };
-            cancel.Changed = () => { DialogResult = DialogResult.Cancel; Close(); };
+            cancel.Changed = CancelEdit;
             ok = new PrimaryButton(L.T("Save"), Ui.S(110, 36));
-            ok.Changed = () => { Apply(target); if (string.IsNullOrWhiteSpace(target.Name)) target.Name = target.TypeName; DialogResult = DialogResult.OK; Close(); };
+            ok.Changed = SaveTarget;
             Controls.Add(testBtn); Controls.Add(cancel); Controls.Add(ok);
 
             ApplyBodyMode();
@@ -238,14 +217,11 @@ namespace Glint
                     g.DrawString(bodyType.Value == "none" ? L.T("The request has no body.") : L.T("The image is sent directly as the body."), Ui.Small, b, x, y);
                 }
             }
-            string text = hint ?? status;
             float sy = ClientSize.Height / Ui.F - 54 - 24;
-            using (var b = new SolidBrush(hint == null && statusBad ? Ui.Accent : Ui.Dim))
-            using (var sf = new StringFormat { Trimming = StringTrimming.EllipsisPath, FormatFlags = StringFormatFlags.NoWrap })
-                g.DrawString(text, Ui.Small, b, new RectangleF(Margin0, sy, ClientSize.Width / Ui.F - Margin0 * 2, 20), sf);
+            DrawStatus(g, new RectangleF(Margin0, sy, ClientSize.Width / Ui.F - Margin0 * 2, 20));
         }
 
-        void Apply(Destination d)
+        protected override void Apply(Destination d)
         {
             d.Name = name.Value; d.Method = method.Value; d.Url = url.Value;
             d.AllowHttp = allowHttp.On ? "1" : "";
@@ -257,46 +233,6 @@ namespace Glint
             d.Field = fileField.Value;
             d.UrlTemplate = urlTemplate.Value; d.JsonPath = "";
             d.ThumbUrl = thumb.Value; d.DeleteUrl = deletion.Value; d.ErrorMsg = error.Value;
-        }
-
-        async void RunTest()
-        {
-            if (Testing) return;
-            Testing = true;
-            var probe = target.Clone();
-            Apply(probe);
-            Log.Mask(probe);
-            statusBad = false;
-            status = L.T("Uploading a 1×1 px test image…"); Invalidate();
-            try
-            {
-                string link = await Task.Run(() =>
-                {
-                    using (var ms = new MemoryStream())
-                    using (var b = new Bitmap(1, 1))
-                    {
-                        b.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
-                        return Uploader.Send(probe, ms.ToArray(), ".png", "image/png");
-                    }
-                });
-                status = L.T("Success: ") + link;
-                if (!string.IsNullOrEmpty(CustomProvider.LastDeletion)) status += "  ·  " + L.T("Deletion: ") + CustomProvider.LastDeletion;
-                Log.Info("Test upload to " + probe.Name + ": " + link);
-            }
-            catch (Exception ex)
-            {
-                statusBad = true;
-                status = L.T("Failed, details are in the log");
-                Log.Error("Test upload to " + probe.Name + " (" + probe.TypeName + ")", ex);
-            }
-            Testing = false;
-            if (!IsDisposed) Invalidate();
-        }
-
-        protected override bool ProcessCmdKey(ref Message m, Keys k)
-        {
-            if (k == Keys.Escape) { DialogResult = DialogResult.Cancel; Close(); return true; }
-            return base.ProcessCmdKey(ref m, k);
         }
     }
 }

@@ -109,7 +109,7 @@ namespace Glint
             return Regex.IsMatch(tag, @"^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$") && !tag.Equals("en", StringComparison.OrdinalIgnoreCase);
         }
 
-        internal static Stream Fetch(string tag)
+        internal static Dictionary<string, string> Fetch(string tag)
         {
             // Published builds use the matching Git revision, even if the branch moves.
             var info = Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
@@ -122,33 +122,20 @@ namespace Glint
             using (var response = (HttpWebResponse)req.GetResponse())
             {
                 if (response.StatusCode != HttpStatusCode.OK) throw new InvalidDataException();
-                using (var stream = response.GetResponseStream()) return BufferPack(stream);
+                using (var stream = response.GetResponseStream()) return Read(stream);
             }
-        }
-
-        static MemoryStream BufferPack(Stream input)
-        {
-            var output = new MemoryStream();
-            var buffer = new byte[8192];
-            int n;
-            while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
-            {
-                if (output.Length + n > Limit) throw new InvalidDataException();
-                output.Write(buffer, 0, n);
-            }
-            output.Position = 0;
-            return output;
         }
 
         internal static Dictionary<string, string> Read(Stream stream)
         {
             try
             {
-                using (var reader = new StreamReader(BufferPack(stream), new UTF8Encoding(false, true)))
+                using (var reader = new StreamReader(new MemoryStream(stream.ReadLimited(Limit)), new UTF8Encoding(false, true)))
                 {
                     var data = new JavaScriptSerializer { RecursionLimit = 4 }.Deserialize<Dictionary<string, string>>(reader.ReadToEnd());
-                    if (data == null || !data.Any(pair => Valid(pair.Key, pair.Value))) throw new InvalidDataException();
-                    return data.Where(pair => Valid(pair.Key, pair.Value)).ToDictionary(pair => pair.Key, pair => pair.Value);
+                    var valid = data?.Where(pair => Valid(pair.Key, pair.Value)).ToDictionary(pair => pair.Key, pair => pair.Value);
+                    if (valid == null || valid.Count == 0) throw new InvalidDataException();
+                    return valid;
                 }
             }
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is FormatException ||
@@ -156,11 +143,10 @@ namespace Glint
             { throw new InvalidDataException("Invalid language pack", ex); }
         }
 
-        internal static void Install(string tag, string folder, Func<string, Stream> fetch)
+        internal static void Install(string tag, string folder, Func<string, Dictionary<string, string>> fetch)
         {
             if (!Available.Contains(tag)) throw new ArgumentException("Unknown language");
-            Dictionary<string, string> data;
-            using (var stream = fetch(tag)) data = Read(stream);
+            var data = fetch(tag);
             if (!data.ContainsKey("Language")) throw new InvalidDataException();
             Directory.CreateDirectory(folder);
             string target = Path.Combine(folder, tag + ".json");

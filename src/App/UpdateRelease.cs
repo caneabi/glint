@@ -83,18 +83,7 @@ namespace Glint
         {
             if (response.ResponseUri.Scheme != Uri.UriSchemeHttps || response.ContentLength > limit)
                 throw new InvalidDataException("Invalid GitHub response");
-            using (var stream = response.GetResponseStream())
-            using (var buffer = new MemoryStream())
-            {
-                var block = new byte[16384];
-                int n;
-                while ((n = stream.Read(block, 0, block.Length)) != 0)
-                {
-                    if (buffer.Length + n > limit) throw new InvalidDataException("Release response too large");
-                    buffer.Write(block, 0, n);
-                }
-                return buffer.ToArray();
-            }
+            using (var stream = response.GetResponseStream()) return stream.ReadLimited(limit);
         }
 
         public byte[] Download()

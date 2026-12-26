@@ -264,7 +264,7 @@ namespace Glint
                 edit.Changed = () =>
                 {
                     var copy = d.Clone();
-                    using (var f = DestinationForm.Open(copy))
+                    using (var f = DestinationEditor.Open(copy))
                         if (f.ShowDialog(this) == DialogResult.OK)
                         {
                             foreach (var field in Destination.Fields) d.Set(field, copy.Get(field));
@@ -294,10 +294,9 @@ namespace Glint
                     string notice = null;
                     var d = type == "sharex" ? ImportShareX(out notice) : new Destination { Type = type };
                     if (d == null) return;
-                    using (var f = DestinationForm.Open(d))
+                    using (var f = DestinationEditor.Open(d))
                     {
-                        var custom = f as CustomDestinationForm;
-                        if (custom != null && notice != null) custom.ShowNotice(notice);
+                        if (notice != null) f.ShowNotice(notice);
                         if (f.ShowDialog(this) == DialogResult.OK)
                         {
                             s.Destinations.Add(d);

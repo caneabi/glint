@@ -1,14 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
 using System.Linq;
-using System.Reflection;
-using System.Text;
 using System.Text.RegularExpressions;
-using System.Windows.Forms;
-using Microsoft.Win32;
 
 namespace Glint
 {
@@ -19,19 +14,16 @@ namespace Glint
         static readonly object Gate = new object();
         public static string FilePath { get { return Path.Combine(Folder, "glint.log"); } }
 
-        public static string Scrub(string s)
+        public static string Scrub(string s, Destination probe = null)
         {
             if (string.IsNullOrEmpty(s)) return s;
             s = Regex.Replace(s, @"(Authorization|Credential|Signature|token|secret\w*)(\s*[:=]\s*)\S+", "$1$2***", RegexOptions.IgnoreCase);
-            foreach (var d in Settings.Current.Destinations.ToArray().Concat(Masked.ToArray()))
+            var targets = Settings.Current.Destinations.ToArray();
+            foreach (var d in probe == null ? targets : targets.Append(probe))
                 foreach (var v in SecretsOf(d))
                     if (!string.IsNullOrEmpty(v) && v.Length >= 4) s = s.Replace(v, "***");
             return s;
         }
-
-        // Unsaved targets from a test upload.
-        static readonly List<Destination> Masked = new List<Destination>();
-        public static void Mask(Destination d) { Masked.Add(d); }
 
         static IEnumerable<string> SecretsOf(Destination d)
         {
@@ -44,7 +36,7 @@ namespace Glint
             return values;
         }
 
-        static void Write(string level, string text)
+        static void Write(string level, string text, Destination probe)
         {
             try
             {
@@ -58,15 +50,15 @@ namespace Glint
                         if (File.Exists(old)) File.Delete(old);
                         File.Move(FilePath, old);
                     }
-                    File.AppendAllText(FilePath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + level + " " + Scrub(text) + Environment.NewLine);
+                    File.AppendAllText(FilePath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + level + " " + Scrub(text, probe) + Environment.NewLine);
                 }
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
 
-        public static void Info(string text) { Write("INFO ", text); }
-        public static void Error(string context, Exception ex) { Write("ERROR", context + (ex == null ? "" : ": " + ex)); }
+        public static void Info(string text, Destination probe = null) { Write("INFO ", text, probe); }
+        public static void Error(string context, Exception ex, Destination probe = null) { Write("ERROR", context + (ex == null ? "" : ": " + ex), probe); }
 
         public static void Open()
         {

@@ -1,15 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Drawing;
-using System.IO;
-using System.Linq;
 using System.Net;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using System.Web.Script.Serialization;
-using System.Windows.Forms;
 
 namespace Glint
 {
@@ -61,20 +55,10 @@ namespace Glint
             return Send(d, method, url, "multipart/form-data; boundary=" + boundary, headers, body);
         }
 
-        static string ReadLimited(WebResponse res)
+        static string ReadBody(WebResponse res)
         {
-            using (var s = res.GetResponseStream())
-            using (var ms = new MemoryStream())
-            {
-                var buf = new byte[8192];
-                int n;
-                while ((n = s.Read(buf, 0, buf.Length)) > 0)
-                {
-                    ms.Write(buf, 0, n);
-                    if (ms.Length > MaxResponse) throw new InvalidOperationException("Server response too large");
-                }
-                return Encoding.UTF8.GetString(ms.ToArray());
-            }
+            using (var stream = res.GetResponseStream())
+                return Encoding.UTF8.GetString(stream.ReadLimited(MaxResponse));
         }
 
         public static string Request(Destination d, string method, string url, string contentType, Dictionary<string, string> headers, byte[] body)
@@ -125,7 +109,7 @@ namespace Glint
                 {
                     int code = (int)res.StatusCode;
                     if (code >= 300) throw new InvalidOperationException("Redirect not allowed: HTTP " + code + " to " + res.Headers["Location"]);
-                    return new Resp { Body = ReadLimited(res), Headers = res.Headers };
+                    return new Resp { Body = ReadBody(res), Headers = res.Headers };
                 }
             }
             catch (WebException ex)
@@ -133,8 +117,11 @@ namespace Glint
                 if (cancel.IsCancellationRequested) throw new OperationCanceledException(cancel);
                 var res = ex.Response as HttpWebResponse;
                 if (res == null) throw new InvalidOperationException(ex.Status + ": " + ex.Message, ex);
-                string text = ReadLimited(res);
-                throw new HttpError("HTTP " + (int)res.StatusCode + " " + res.StatusDescription + ": " + (text.Length > 300 ? text.Substring(0, 300) : text), text, res.Headers);
+                using (res)
+                {
+                    string text = ReadBody(res);
+                    throw new HttpError("HTTP " + (int)res.StatusCode + " " + res.StatusDescription + ": " + (text.Length > 300 ? text.Substring(0, 300) : text), text, res.Headers);
+                }
             }
         }
 
