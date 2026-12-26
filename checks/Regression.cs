@@ -9,7 +9,7 @@ using System.Windows.Forms;
 namespace Glint
 {
     // Run with dotnet build -c Checks, then bin/Checks/net48/Glint.Checks.exe.
-    static class Regression
+    static partial class Regression
     {
         static void Check(bool ok, string name)
         {

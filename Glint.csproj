@@ -12,23 +12,24 @@
     <PlatformTarget>x64</PlatformTarget>
     <DebugType>none</DebugType>
     <Optimize Condition="'$(Configuration)' != 'Debug'">true</Optimize>
-    <DefineConstants Condition="'$(Configuration)' == 'Test'">$(DefineConstants);SELFTEST</DefineConstants>
+    <DefineConstants Condition="'$(Configuration)' == 'LocalSelfTest'">$(DefineConstants);SELFTEST</DefineConstants>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)' == 'Checks'">
+  <PropertyGroup Condition="'$(Configuration)' == 'Checks' or '$(Configuration)' == 'Test'">
+    <RunChecks>true</RunChecks>
     <DefineConstants>$(DefineConstants);CHECKS</DefineConstants>
     <OutputType>Exe</OutputType>
     <AssemblyName>Glint.Checks</AssemblyName>
     <StartupObject>Glint.Regression</StartupObject>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="checks\Regression.cs" Condition="'$(Configuration)' == 'Checks'" />
+    <Compile Include="checks\**\*.cs" Condition="'$(RunChecks)' == 'true'" />
     <EmbeddedResource Include="$(IntermediateOutputPath)lucide.deflate" LogicalName="Glint.Lucide" />
-    <None Update="assets\lucide.paths" CopyToOutputDirectory="PreserveNewest" Condition="'$(Configuration)' == 'Checks'" />
+    <None Update="assets\lucide.paths" CopyToOutputDirectory="PreserveNewest" Condition="'$(RunChecks)' == 'true'" />
     <LanguagePack Include="languages\*.json" Exclude="languages\en.json" />
     <AssemblyMetadata Include="LanguagePacks" Value="@(LanguagePack->'%(Filename)', ',')" />
-    <None Update="languages\*.json" CopyToOutputDirectory="PreserveNewest" Condition="'$(Configuration)' == 'Checks'" />
+    <None Update="languages\*.json" CopyToOutputDirectory="PreserveNewest" Condition="'$(RunChecks)' == 'true'" />
     <Compile Include="src\**\*.cs" />
-    <Compile Include="tests\**\*.cs" Condition="'$(Configuration)' == 'Test'" />
+    <Compile Include="tests\**\*.cs" Condition="'$(Configuration)' == 'LocalSelfTest'" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />
