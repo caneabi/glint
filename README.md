@@ -4,7 +4,7 @@
 <h1 align="center">Glint</h1>
 <p align="center">
   <strong>Glint is a lightweight, native screenshot tool for Windows.</strong><br>
-  Capture, annotate, pin and share screenshots. The editor, text recognition (OCR),<br>
+  Record your screen or capture, annotate and share screenshots. The editor, OCR,<br>
   color picker and screen ruler fit in a single portable executable.
 </p>
 
@@ -31,12 +31,35 @@ Press <kbd>Print Screen</kbd> and drag to capture an area. Copy it straight to t
 | Tool | How it works |
 | --- | --- |
 | **Capture** | Grab an area, a window or the full screen. Set a delay, freeze the screen or fine-tune the selection with the arrow keys. |
+| **Screen recording** | [Record a screen, window or area](#recording-your-screen) as an MP4 with system audio, your microphone, both or neither. |
 | **Scrolling capture** | Select an area and Glint scrolls for you. To scroll at your own pace, choose **Settings → Capture → Scrolling capture → Manual**. Scroll down in overlapping steps, pause whenever you like and press <kbd>Esc</kbd> to finish. |
 | **Annotate** | Add arrows, text, numbered steps and highlights. Magnify details, blur or pixelate an area, crop the image or add a backdrop. Hold <kbd>Shift</kbd> for straight lines. |
 | **Pin & copy** | Keep a reference above other windows or copy text from a screenshot using Windows OCR. |
 | **Pick colors** | Press <kbd>Tab</kbd> while selecting to sample a color. Drag to extract a palette, check WCAG and APCA contrast, or copy HEX, RGB, HSL, HSB and OKLCH values. |
 | **Measure** | Press <kbd>M</kbd> while selecting. Hover to measure the distance to the next edge or drag to measure an area. |
 | **Save & share** | Save PNG, JPEG or lossless WebP. Upload to Zipline, Cloudflare R2, S3, Discord webhooks or a custom endpoint. Import ShareX `.sxcu` files and assign a shortcut per destination. |
+
+## Recording your screen
+
+Available in the [Nightly build](https://github.com/caneabi/glint/releases/tag/nightly).
+
+Right-click Glint in the tray and choose **Record screen**. You can also press <kbd>R</kbd> or click **Record** during a normal screenshot selection, even while dragging. Press <kbd>R</kbd> again to switch back to a screenshot.
+
+Click a highlighted window to record that window, or drag to record a fixed area. Press <kbd>W</kbd> to toggle window snapping. A fine dashed line marks the area and Glint dims the space outside it. Both guides stay out of the video.
+
+Click the speaker and microphone buttons to turn each source on or off. Both start off. Click **Record** when you're ready or press <kbd>Esc</kbd> to cancel.
+
+Drag the controls out of the way, pause whenever you like and click **Stop** to save. Click the notification to reveal the video in File Explorer. Glint uses your filename pattern and the folder set in **Settings → Output → Save folder**. If the name is taken, Glint adds a number.
+
+- **Right-click the speaker** to select one or more outputs and set the level for each. Glint captures everything playing through those outputs, including apps outside the recording area. **Right-click the microphone** to choose one input. Choose **Windows default** to follow your Windows settings. Glint remembers your choices. Changes made during a recording apply to the next clip.
+- **Settings → Screen recording** lets you choose 15 or 30 fps, show or hide the pointer and adjust the overall system audio and microphone levels. The sliders only affect the recording.
+- **Settings → Sounds** lets you preview or mute each recording sound and choose where it plays. Glint uses the Windows default output unless you pick another device. If you record that output, you'll hear the start and resume sounds in your video.
+- **Audio tracks** let you edit sources separately. With multiple sources, the MP4 contains a stereo mix for playback and a separate stereo AAC track for each selected device. A single source gets one track.
+- **Settings → Shortcuts** has separate shortcuts for the screen under the pointer, the active window and a selected area. They start recording immediately with your saved settings, or as soon as you finish selecting an area. Press the shortcut again to stop. All three are unassigned by default.
+
+**Window recording** uses Windows Graphics Capture to record only the selected window, even behind another app. Resizing fits the window into the original video frame without stretching it. While the window is minimized, Glint holds the last frame and keeps recording audio. Restore the window to resume the picture or close it to save the clip.
+
+Glint uses Windows Media Foundation for H.264 video and optional AAC audio. Select at least 64 × 64 pixels. A single 4K screen fits within the recording limit. Glint uses GPU conversion when available. Selections that span several monitors use the standard screen capture path.
 
 ## Screenshots
 

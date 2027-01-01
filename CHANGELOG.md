@@ -2,6 +2,24 @@
 
 ## Nightly
 
+### Record your screen
+
+Right-click Glint in the tray and choose **Record screen**, or press **R** while selecting a screenshot. Click a window or drag over the area you want to show. Pause while you get the next step ready, then click **Stop** to save an MP4. Click the notification to find it in File Explorer. Thanks to Wind092 for the suggestion in [#4](https://github.com/caneabi/glint/issues/4).
+
+- **Record one window.** Other windows can cover it without appearing in the video. Resize it and the picture fits the original frame. Minimize it and Glint holds the last picture while audio continues. Closing the window saves the clip, even while paused.
+- **Choose what people hear.** System audio and the microphone start off. Right-click either button to pick devices and adjust levels. With several sources, you get a mix for playback and separate tracks for editing. System audio includes everything playing on the selected outputs, including Glint’s own sounds if you leave them on.
+- **Set up shortcuts.** In **Settings → Shortcuts**, assign keys for the screen under the pointer, the active window or a selected area. Press the same shortcut again to stop. In **Screen recording**, choose 15 or 30 fps and whether to show the pointer.
+
+### Lower memory use
+
+Glint now converts video frames on the GPU where supported. When you close the last window and your work is saved, the recording and editing tools exit. The tray icon and shortcuts stay available. Everything still ships in one EXE.
+
+### Smaller changes
+
+- The recording controls and screenshot preview adjust to the scale of the display you’re using.
+- The language and audio menus have a more compact layout. Right-clicking a switch no longer changes it.
+- If Windows interrupts capture after recording has started, Glint tries to save the playable part of the clip.
+
 ### Scroll at your own pace
 
 If a page takes a moment to load more results, you can now wait for it. Choose **Manual** in **Settings → Capture → Scrolling capture**, select an area and scroll down in small steps. Press **Esc** to finish. Automatic scrolling is still the default.
@@ -13,10 +31,6 @@ A thin red outline stays around your selection in both modes. It won't appear in
 You can now update a portable copy from inside Glint. Click the notification to download the update and choose when to restart. Glint keeps your folder and filename, even if you renamed the EXE. If Windows can't start the new copy, Glint restores the previous one.
 
 **Coming from portable v1.3.1?** Replace the EXE manually once to get the new updater. If your folder is read-only, Glint will still offer a download link.
-
-### A smaller download
-
-Glint is about 38% smaller than v1.3.1. The editor, capture tools and upload providers still ship in a single EXE. There's nothing extra to download at startup.
 
 ### Other fixes
 
