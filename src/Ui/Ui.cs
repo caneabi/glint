@@ -14,6 +14,14 @@ namespace Glint
         public static readonly Font Font = new Font("Segoe UI", 12.5f, GraphicsUnit.Pixel), Small = new Font("Segoe UI", 12f, GraphicsUnit.Pixel), Title = new Font("Segoe UI Semibold", 20f, GraphicsUnit.Pixel);
         public static float F = 1f;
 
+        [System.Runtime.InteropServices.DllImport("shcore")] static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint x, out uint y);
+
+        internal static float MonitorScale(Screen screen)
+        {
+            var monitor = Native.MonitorFromPoint(screen.Bounds.Location, 2);
+            return GetDpiForMonitor(monitor, 0, out _, out uint dpi) == 0 ? dpi / 96f : 1f;
+        }
+
         public static float FactorFor(int screenHeight, float dpi)
         {
             float dpiScale = dpi / 96f, logical = screenHeight / dpiScale;
@@ -24,7 +32,7 @@ namespace Glint
         public static void Refresh()
         {
             var screen = Screen.FromPoint(Cursor.Position);
-            using (var g = Graphics.FromHwnd(IntPtr.Zero)) F = FactorFor(screen.Bounds.Height, g.DpiY);
+            F = FactorFor(screen.Bounds.Height, 96 * MonitorScale(screen));
         }
 
         public static int S(float v) { return (int)Math.Round(v * F); }

@@ -7,7 +7,7 @@ namespace Glint
     {
         public bool On;
         public Toggle(bool on) { On = on; Size = Ui.S(38, 22); }
-        protected override void OnMouseDown(MouseEventArgs e) { On = !On; Fire(); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { On = !On; Fire(); } }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = Begin(e);

@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace Glint
 {
-    abstract class Glass : Form
+    abstract class Glass : LayeredForm
     {
         protected const int S = 16; // shadow margin
 #if SELFTEST
@@ -28,7 +28,6 @@ namespace Glint
             StartPosition = FormStartPosition.Manual;
             blurTimer.Tick += delegate { BlurTick(); };
         }
-        protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ExStyle |= 0x80000; return c; } }
         protected abstract Rectangle PanelRect { get; }
         public abstract void PaintTo(Graphics g);
 
@@ -128,9 +127,7 @@ namespace Glint
             EnsureFrame();
             if (staticDirty || layer == null || layer.Width != Width || layer.Height != Height) BuildLayer();
             MixGlass();
-            var pos = Location; var size = Size; var src = Point.Empty;
-            var blend = new Native.BLENDFUNCTION { Alpha = Alpha, Format = 1 };
-            Native.UpdateLayeredWindow(Handle, IntPtr.Zero, ref pos, ref size, frameDc, ref src, 0, ref blend, 2);
+            PresentFrame(Alpha);
         }
 
         // Everything but the glass: shadow, border and content. Rebuilt only when the window repaints, not per blur step.
@@ -238,28 +235,7 @@ namespace Glint
                     }
                 }
             }
-            Marshal.Copy(framePx, 0, frameBits, n);
-        }
-
-        // One lasting premultiplied buffer that Windows reads directly, instead of a new bitmap per frame.
-        IntPtr frameDc, frameDib, frameOld, frameBits;
-        Bitmap frame;
-
-        void EnsureFrame()
-        {
-            if (frame != null && frame.Width == Width && frame.Height == Height) return;
-            FreeFrame();
-            var info = new Native.BITMAPINFO { Size = 40, Width = Width, Height = -Height, Planes = 1, BitCount = 32 };
-            frameDc = Native.CreateCompatibleDC(IntPtr.Zero);
-            frameDib = Native.CreateDIBSection(frameDc, ref info, 0, out frameBits, IntPtr.Zero, 0);
-            frameOld = Native.SelectObject(frameDc, frameDib);
-            frame = new Bitmap(Width, Height, Width * 4, PixelFormat.Format32bppPArgb, frameBits);
-        }
-
-        void FreeFrame()
-        {
-            if (frame != null) { frame.Dispose(); frame = null; }
-            if (frameDc != IntPtr.Zero) { Native.SelectObject(frameDc, frameOld); Native.DeleteObject(frameDib); Native.DeleteDC(frameDc); frameDc = IntPtr.Zero; }
+            Marshal.Copy(framePx, 0, FrameBits, n);
         }
 
         public void RefreshBackdrop() { needBackdrop = true; Present(); }
@@ -301,7 +277,7 @@ namespace Glint
             if (capturable) { Native.DwmFlush(); Native.DwmFlush(); }
         }
 
-        protected override void OnHandleDestroyed(EventArgs e) { Live.Remove(this); FreeFrame(); base.OnHandleDestroyed(e); }
+        protected override void OnHandleDestroyed(EventArgs e) { Live.Remove(this); base.OnHandleDestroyed(e); }
 
         protected override void OnHandleCreated(EventArgs e)
         {
@@ -321,6 +297,6 @@ namespace Glint
             base.WndProc(ref m);
             if (m.Msg == 0x232) RefreshBackdrop(); // WM_EXITSIZEMOVE
         }
-        protected override void Dispose(bool d) { if (d) { Live.Remove(this); blurTimer.Dispose(); if (shadow != null) { shadow.Dispose(); shadow = null; } FreeFrame(); if (layer != null) layer.Dispose(); if (glass != null) glass.Dispose(); if (backdrop != null) { backdrop.Dispose(); backdrop = null; } } base.Dispose(d); }
+        protected override void Dispose(bool d) { if (d) { Live.Remove(this); blurTimer.Dispose(); if (shadow != null) { shadow.Dispose(); shadow = null; } if (layer != null) layer.Dispose(); if (glass != null) glass.Dispose(); if (backdrop != null) { backdrop.Dispose(); backdrop = null; } } base.Dispose(d); }
     }
 }

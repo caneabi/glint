@@ -479,14 +479,19 @@ namespace Glint
                                 && frame.GetPixel(frame.Width / 2, popup.Items[1].Bounds.Top + Ui.S(16)).ToArgb() == Segmented.Track.ToArgb(),
                                 "Language menu matches channel colors at " + factor);
                             int radius = (Ui.S(Ui.ControlRadius) + 1) / 2;
-                            bool continuous = popup.Region == null;
+                            bool continuous = popup.Region != null && !popup.Region.IsVisible(0, 0);
                             for (int corner = 0; corner < 4; corner++)
                             for (int y = 0; y <= radius; y++)
                             {
                                 int peak = 0;
                                 for (int x = 0; x <= radius; x++)
-                                    peak = Math.Max(peak, frame.GetPixel((corner & 1) == 0 ? x : frame.Width - 1 - x,
-                                        (corner & 2) == 0 ? y : frame.Height - 1 - y).R);
+                                {
+                                    int px = (corner & 1) == 0 ? x : frame.Width - 1 - x;
+                                    int py = (corner & 2) == 0 ? y : frame.Height - 1 - y;
+                                    bool visible = popup.Region.IsVisible(px, py);
+                                    continuous &= visible == popup.Region.IsVisible(x, y);
+                                    if (visible) peak = Math.Max(peak, frame.GetPixel(px, py).R);
+                                }
                                 continuous &= peak > Ui.Card.R + 8;
                             }
                             Check(continuous, "Continuous language menu corners at " + factor);

@@ -36,8 +36,9 @@ namespace Glint
         {
             img = b;
             KeyPreview = true;
-            var wa = (Settings.Current.PreviewOnMain ? Screen.PrimaryScreen : Screen.FromPoint(Cursor.Position)).WorkingArea;
-            k = ScaleFor(wa.Width);
+            var screen = Settings.Current.PreviewOnMain ? Screen.PrimaryScreen : Screen.FromPoint(Cursor.Position);
+            var wa = screen.WorkingArea;
+            k = Math.Max(ScaleFor(wa.Width), Ui.MonitorScale(screen));
             int margin = K(MarginBase), maxW = K(MaxImgWBase), maxH = K(MaxImgHBase), rowH = K(RowHBase), spacing = K(SpacingBase), button = K(ButtonBase);
             float s = Math.Min(1f, Math.Min((float)maxW / b.Width, (float)maxH / b.Height));
             int iw = Math.Max(1, (int)(b.Width * s)), ih = Math.Max(1, (int)(b.Height * s));
@@ -88,11 +89,10 @@ namespace Glint
         {
             DrawPanel(g, card, WindowDiameter);
             using (var path = Renderer.Round(imgRect, Math.Max(4, WindowDiameter - K(MarginBase) * 2))) // concentric with the card
+            using (var brush = new TextureBrush(thumb, WrapMode.TileFlipXY))
             {
-                var st = g.Save();
-                g.SetClip(path);
-                g.DrawImageUnscaled(thumb, imgRect.X, imgRect.Y);
-                g.Restore(st);
+                brush.TranslateTransform(imgRect.X, imgRect.Y);
+                g.FillPath(brush, path);
             }
             for (int i = 0; i < rects.Length; i++)
             {

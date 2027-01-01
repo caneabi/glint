@@ -11,6 +11,7 @@ namespace Glint
         [DllImport("user32")] public static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
         [DllImport("user32")] public static extern bool UnregisterHotKey(IntPtr h, int id);
         [DllImport("user32")] public static extern bool SetProcessDpiAwarenessContext(IntPtr v);
+        [DllImport("user32")] public static extern IntPtr MonitorFromPoint(Point point, uint flags);
         [DllImport("user32")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32")] public static extern bool IsIconic(IntPtr h);

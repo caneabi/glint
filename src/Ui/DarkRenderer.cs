@@ -50,6 +50,31 @@ namespace Glint
 
     static class MenuKit
     {
+        internal static void PaintBeforeShow(ToolStripDropDown menu)
+        {
+            // Hold back the native popup until the dark surface and any hosted sliders are painted.
+            const int DwmCloak = 13;
+            menu.Opening += delegate
+            {
+                int cloak = 1;
+                Native.DwmSetWindowAttribute(menu.Handle, DwmCloak, ref cloak, 4);
+            };
+            menu.Opened += delegate
+            {
+                try
+                {
+                    menu.Refresh();
+                    foreach (Control child in menu.Controls)
+                        if (child.Visible) child.Update();
+                }
+                finally
+                {
+                    int cloak = 0;
+                    if (menu.IsHandleCreated) Native.DwmSetWindowAttribute(menu.Handle, DwmCloak, ref cloak, 4);
+                }
+            };
+        }
+
         public static void Style(ToolStripDropDownMenu m, bool checks)
         {
             m.Renderer = new DarkRenderer();
@@ -61,6 +86,8 @@ namespace Glint
             m.Font = new Font("Segoe UI", 9f);
             m.Padding = new Padding(2, 3, 2, 3);
             m.HandleCreated += delegate { Native.Rounded(m.Handle); };
+            if (m.IsHandleCreated) Native.Rounded(m.Handle);
+            PaintBeforeShow(m);
         }
 
         public static Bitmap IconImage(string name)

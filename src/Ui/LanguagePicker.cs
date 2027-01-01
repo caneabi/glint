@@ -18,7 +18,7 @@ namespace Glint
         public LanguagePicker(string selected)
         {
             this.selected = selected;
-            Size = Ui.S(210, 28);
+            Size = Ui.S(PickerMenu.ControlWidth, 28);
             Text = NameOf(selected);
             TabStop = true;
             AccessibleName = L.T("Language");
@@ -31,14 +31,6 @@ namespace Glint
             return name.Length == 0 ? code : char.ToUpperInvariant(name[0]) + name.Substring(1);
         }
 
-        static void Label(Graphics g, string text, float width, float height, float left, float right, Color color)
-        {
-            using (var ink = new SolidBrush(color))
-            using (var format = new StringFormat { LineAlignment = StringAlignment.Center,
-                Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
-                g.DrawString(text, Ui.Small, ink, new RectangleF(left, 0, width - left - right, height), format);
-        }
-
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = Begin(e);
@@ -49,7 +41,7 @@ namespace Glint
                 using (var path = Renderer.Round(new RectangleF(1, 1, LW - 2, LH - 2), Ui.ControlRadius - 2))
                 using (var pen = new Pen(Ui.Dim)) g.DrawPath(pen, path);
             }
-            Label(g, Text, LW, LH, 10, 32, Enabled ? Ui.Text : Ui.Dim);
+            PickerMenu.Label(g, Text, LW, LH, 10, 32, Enabled ? Ui.Text : Ui.Dim);
             float x = LW - 16, y = LH / 2;
             using (var pen = new Pen(expanded ? Ui.Text : Ui.Dim, 1.15f))
             {
@@ -72,45 +64,9 @@ namespace Glint
             return base.ProcessCmdKey(ref msg, key);
         }
 
-        sealed class PopupRenderer : DarkRenderer
-        {
-            protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
-            {
-                // A window region clips partially covered pixels at the corners.
-                // Composite both rounded fills against the settings card instead.
-                var g = e.Graphics;
-                var state = g.Save();
-                Ui.Prepare(g);
-                g.Clear(Ui.Card);
-                var rect = new RectangleF(0, 0, e.ToolStrip.Width, e.ToolStrip.Height);
-                float diameter = Ui.S(Ui.ControlRadius);
-                Ui.Pill(g, rect, Color.FromArgb(78, 78, 83), diameter);
-                rect.Inflate(-1, -1);
-                Ui.Pill(g, rect, Segmented.Track, diameter - 2);
-                g.Restore(state);
-            }
-        }
-
         internal ContextMenuStrip CreatePopup()
         {
-            var menu = new ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = false,
-                DropShadowEnabled = false, Padding = new Padding(Ui.S(4)),
-                BackColor = Segmented.Track, Renderer = new PopupRenderer(),
-                MinimumSize = new Size(Width, 0), MaximumSize = new Size(Width, 0) };
-            menu.HandleCreated += delegate
-            {
-                // Only the Glint renderer draws the outline. Suppress the DWM frame and shadow.
-                int disabled = 1, noBorder = -2;
-                Native.DwmSetWindowAttribute(menu.Handle, 2, ref disabled, 4);
-                Native.DwmSetWindowAttribute(menu.Handle, 33, ref disabled, 4);
-                Native.DwmSetWindowAttribute(menu.Handle, 34, ref noBorder, 4);
-            };
-            // An item click normally dismisses the menu before the Click event.
-            // Keep outside clicks and Escape working throughout the download.
-            menu.Closing += (sender, e) =>
-            {
-                if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked) e.Cancel = true;
-            };
+            var menu = new PickerMenu(Width);
             foreach (var code in L.Names.Keys)
             {
                 var row = new LanguageRow(code, code == selected, Width);
@@ -244,7 +200,7 @@ namespace Glint
                     Ui.Pill(g, new RectangleF(3, 2, w - 6, h - 4),
                         active || Pressed ? Ui.Well : effect != null ? Ui.Card :
                         Color.FromArgb((int)(255 * t), Ui.Card), Ui.ControlRadius);
-                Label(g, Text, w, h, 10, 32, active || Selected || effect != null ? Ui.Text : Ui.Dim);
+                PickerMenu.Label(g, Text, w, h, 10, 32, active || Selected || effect != null ? Ui.Text : Ui.Dim);
                 float x = w - 16, y = h / 2;
                 if (effect.HasValue)
                 {
