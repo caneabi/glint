@@ -90,6 +90,17 @@ namespace Glint
             return Clean(Format(pattern, 1920, 1080, DateTime.Now, Settings.Current.FileCounter), urlSafe) + ext;
         }
 
+        // Move only finished captures into place. A second capture may claim the same name first.
+        public static string Publish(string temp, string path)
+        {
+            for (;;)
+            {
+                string destination = Unique(path);
+                try { File.Move(temp, destination); return destination; }
+                catch (IOException) when (File.Exists(destination) && File.Exists(temp)) { }
+            }
+        }
+
         public static string Unique(string path)
         {
             if (!File.Exists(path)) return path;

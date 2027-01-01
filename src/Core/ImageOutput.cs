@@ -103,13 +103,7 @@ namespace Glint
                     File.Replace(temp, path, null);
                     return path;
                 }
-                // Publish only a complete image, even when two captures finish at once.
-                for (;;)
-                {
-                    string destination = FileNames.Unique(path);
-                    try { File.Move(temp, destination); return destination; }
-                    catch (IOException) when (File.Exists(destination) && File.Exists(temp)) { }
-                }
+                return FileNames.Publish(temp, path);
             }
             finally { if (File.Exists(temp)) File.Delete(temp); }
         }

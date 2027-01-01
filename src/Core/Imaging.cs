@@ -14,23 +14,33 @@ namespace Glint
         // Glass windows hide from capture so their blur doesn't see itself. Real screenshots bring them back.
         public static Bitmap Grab(Rectangle r, bool includeGlass = true)
         {
-            var b = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppArgb);
             using (var t = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppRgb))
             {
                 if (includeGlass) Glass.SetCapturable(true);
-                using (var g = Graphics.FromImage(t))
-                {
-                    // CopyFromScreen rejects CAPTUREBLT.
-                    IntPtr screen = Native.GetDC(IntPtr.Zero), dest = g.GetHdc();
-                    bool ok = Native.BitBlt(dest, 0, 0, r.Width, r.Height, screen, r.X, r.Y, 0x00CC0020 | 0x40000000);
-                    g.ReleaseHdc(dest);
-                    Native.ReleaseDC(IntPtr.Zero, screen);
-                    if (includeGlass) Glass.SetCapturable(false);
-                    if (!ok) throw new InvalidOperationException("Screen capture failed");
-                }
+                try { using (var g = Graphics.FromImage(t)) CopyScreen(g, r, false); }
+                finally { if (includeGlass) Glass.SetCapturable(false); }
+                var b = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppArgb);
                 using (var g = Graphics.FromImage(b)) { g.CompositingMode = CompositingMode.SourceCopy; g.DrawImageUnscaled(t, 0, 0); }
+                return b;
             }
-            return b;
+        }
+
+        public static void CopyScreen(Graphics target, Rectangle area, bool cursor)
+        {
+            var dest = target.GetHdc();
+            var screen = Native.GetDC(IntPtr.Zero);
+            try
+            {
+                // CopyFromScreen rejects CAPTUREBLT, which we need for layered windows.
+                if (!Native.BitBlt(dest, 0, 0, area.Width, area.Height, screen, area.X, area.Y, 0x00CC0020 | 0x40000000))
+                    throw new InvalidOperationException("Screen capture failed");
+                if (cursor) Native.DrawCursor(dest, area);
+            }
+            finally
+            {
+                Native.ReleaseDC(IntPtr.Zero, screen);
+                target.ReleaseHdc(dest);
+            }
         }
 
         static int? windowsBuild;

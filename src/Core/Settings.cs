@@ -19,11 +19,12 @@ namespace Glint
         public static readonly Dictionary<string, string> Labels = new Dictionary<string, string> {
             {"Fullscreen","Fullscreen"},{"Area","Area"},
             {"AreaCopy","Area → Clipboard"},{"AreaEditor","Area → Editor"},
+            {"RecordFullscreen","Record full screen"},{"RecordWindow","Record active window"},{"Record","Record an area"},
             {"Window","Pick window"},{"ActiveWindow","Active window"},
             {"Ocr","Recognize text (OCR)"},{"Scrolling","Scrolling capture"},{"Repeat","Repeat area"},{"Delayed","Fullscreen in 3 s"},{"Upload","Upload area"},{"Color","Pick color"},{"Measure","Measure screen"}};
         public Dictionary<string, string> Hotkeys = new Dictionary<string, string> {
             {"Fullscreen","Ctrl+Shift+D1"},{"Area","PrintScreen"},
-            {"AreaCopy",""},{"AreaEditor",""},
+            {"AreaCopy",""},{"AreaEditor",""},{"RecordFullscreen",""},{"RecordWindow",""},{"Record",""},
             {"Window","Ctrl+Shift+D3"},{"ActiveWindow","Ctrl+Shift+D4"},
             {"Ocr","Ctrl+Shift+D5"},{"Scrolling","Ctrl+Shift+D6"},{"Repeat","Ctrl+Shift+D7"},{"Delayed","Ctrl+Shift+D8"},{"Upload",""},{"Color","Ctrl+Shift+D9"},{"Measure","Ctrl+Shift+D0"}};
         public string SaveDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Glint");
@@ -39,7 +40,10 @@ namespace Glint
         public int JpegQuality = 92, OutputScale = 100;
         public List<Destination> Destinations = new List<Destination>();
         public string ActiveDestination = "";
-        public bool SetupDone, ShowTray = true, StartInTray = true, AutoUpdate = true, GlobalKeys = true, PreviewOnMain, SoundScreenshot = true, SoundUpload = true, SoundCopy = true;
+        public bool SetupDone, ShowTray = true, StartInTray = true, AutoUpdate = true, GlobalKeys = true, PreviewOnMain;
+        public bool SoundScreenshot = true, SoundUpload = true, SoundCopy = true;
+        public bool SoundRecordStart = true, SoundRecordPause = true, SoundRecordStop = true;
+        public string RecordingSoundDevice = "";
         public string Language = "en", UpdateChannel = "stable", WindowBg = "trim", WindowBgColor = "#404448", FileNameSave = FileNames.DefaultSave, FileNameUpload = FileNames.DefaultUpload;
         public int FileCounter = 1;
         public static readonly Dictionary<string, string> PreviewLabels = new Dictionary<string, string> {
@@ -58,6 +62,13 @@ namespace Glint
         public bool GlassBlur = true; // off: glass windows use a plain color
         public int MaxScroll = 20000;
         public bool ManualScroll;
+        public int RecordingFps = 30;
+        public bool RecordCursor = true;
+        public bool RecordSystemAudio, RecordMicrophone;
+        // An empty selection follows the default output.
+        public readonly Dictionary<string, int> AudioOutputs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        public string MicrophoneDevice = "";
+        public int SystemAudioLevel = 100, MicrophoneLevel = 100;
         public List<string> ColorHistory = new List<string>();
         public static Settings Current = new Settings();
 
@@ -93,6 +104,10 @@ namespace Glint
                     else if (k == "soundScreenshot") Current.SoundScreenshot = v == "1";
                     else if (k == "soundUpload") Current.SoundUpload = v == "1";
                     else if (k == "soundCopy") Current.SoundCopy = v == "1";
+                    else if (k == "soundRecordStart") Current.SoundRecordStart = v == "1";
+                    else if (k == "soundRecordPause") Current.SoundRecordPause = v == "1";
+                    else if (k == "soundRecordStop") Current.SoundRecordStop = v == "1";
+                    else if (k == "recordingSoundDevice") Current.RecordingSoundDevice = v;
                     else if (k == "updateChannel") Current.UpdateChannel = v == "nightly" ? "nightly" : "stable";
                     else if (k.StartsWith("dest."))
                     {
@@ -122,6 +137,20 @@ namespace Glint
                     else if (k == "colorAfter") Current.ColorAfter = v == "copy" ? "copy" : "panel";
                     else if (k == "maxScroll") int.TryParse(v, out Current.MaxScroll);
                     else if (k == "manualScroll") Current.ManualScroll = v == "1";
+                    else if (k == "recordingFps") Current.RecordingFps = v == "15" ? 15 : 30;
+                    else if (k == "recordCursor") Current.RecordCursor = v == "1";
+                    else if (k == "recordSystemAudio") Current.RecordSystemAudio = v == "1";
+                    else if (k == "recordMicrophone") Current.RecordMicrophone = v == "1";
+                    else if (k == "systemAudioDevice" && v != "") Current.AudioOutputs[v] = 100;
+                    else if (k == "audioOutput")
+                    {
+                        int split = v.IndexOf('|');
+                        if (split > 0 && split < v.Length - 1)
+                            Current.AudioOutputs[v.Substring(split + 1)] = RecordingLevel(v.Substring(0, split));
+                    }
+                    else if (k == "microphoneDevice") Current.MicrophoneDevice = v;
+                    else if (k == "systemAudioLevel") Current.SystemAudioLevel = RecordingLevel(v);
+                    else if (k == "microphoneLevel") Current.MicrophoneLevel = RecordingLevel(v);
                     else if (k == "colorHistory") Current.ColorHistory = v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).ToList();
                 }
                 if (!v2 && Current.Hotkeys["Area"] == "Ctrl+Shift+D2") Current.Hotkeys["Area"] = "PrintScreen";
@@ -135,6 +164,9 @@ namespace Glint
             }
             catch (Exception ex) { Log.Error("Load settings", ex); }
         }
+
+        static int RecordingLevel(string value) =>
+            int.TryParse(value, out int level) && level >= 5 && level <= 100 ? level : 100;
 
         public void Save()
         {
@@ -164,6 +196,10 @@ namespace Glint
             Flag("soundScreenshot", SoundScreenshot);
             Flag("soundUpload", SoundUpload);
             Flag("soundCopy", SoundCopy);
+            Flag("soundRecordStart", SoundRecordStart);
+            Flag("soundRecordPause", SoundRecordPause);
+            Flag("soundRecordStop", SoundRecordStop);
+            Write("recordingSoundDevice", RecordingSoundDevice);
             Write("updateChannel", UpdateChannel);
             foreach (var d in Destinations)
                 foreach (var f in Destination.Fields)
@@ -192,6 +228,14 @@ namespace Glint
             Flag("glassBlur", GlassBlur);
             Write("maxScroll", MaxScroll.ToString());
             Flag("manualScroll", ManualScroll);
+            Write("recordingFps", RecordingFps.ToString());
+            Flag("recordCursor", RecordCursor);
+            Flag("recordSystemAudio", RecordSystemAudio);
+            Flag("recordMicrophone", RecordMicrophone);
+            foreach (var output in AudioOutputs) Write("audioOutput", output.Value + "|" + output.Key);
+            Write("microphoneDevice", MicrophoneDevice);
+            Write("systemAudioLevel", SystemAudioLevel.ToString());
+            Write("microphoneLevel", MicrophoneLevel.ToString());
             Write("colorHistory", string.Join(",", ColorHistory));
             Write("jpegQuality", JpegQuality.ToString());
             Write("outputScale", OutputScale.ToString());

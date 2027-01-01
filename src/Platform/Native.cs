@@ -8,15 +8,64 @@ namespace Glint
 {
     static class Native
     {
+        [DllImport("mfplat.dll", PreserveSig = false)]
+        public static extern void MFCopyImage(IntPtr dest, int destStride, IntPtr source, int sourceStride, int rowBytes, int rows);
+
         [DllImport("user32")] public static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
         [DllImport("user32")] public static extern bool UnregisterHotKey(IntPtr h, int id);
         [DllImport("user32")] public static extern bool SetProcessDpiAwarenessContext(IntPtr v);
-        [DllImport("user32")] public static extern IntPtr MonitorFromPoint(Point point, uint flags);
         [DllImport("user32")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32")] public static extern IntPtr MonitorFromPoint(Point point, uint flags);
         [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32")] public static extern bool IsIconic(IntPtr h);
         [DllImport("user32")] public static extern short GetAsyncKeyState(int vk);
         [DllImport("user32")] public static extern bool SetCursorPos(int x, int y);
+        [StructLayout(LayoutKind.Sequential)] struct CursorInfo { public int Size, Flags; public IntPtr Cursor; public Point Position; }
+        [StructLayout(LayoutKind.Sequential)] struct IconInfo { public int Icon, X, Y; public IntPtr Mask, Color; }
+        [DllImport("user32")] static extern bool GetCursorInfo(ref CursorInfo info);
+        [DllImport("user32")] static extern bool GetIconInfo(IntPtr cursor, out IconInfo info);
+        [DllImport("user32")] static extern IntPtr CreateIconIndirect(ref IconInfo info);
+        [DllImport("gdi32")] static extern int IntersectClipRect(IntPtr dc, int left, int top, int right, int bottom);
+        [DllImport("user32")] static extern bool DrawIconEx(IntPtr dc, int x, int y, IntPtr icon, int width, int height, int step, IntPtr brush, int flags);
+
+        static void ReleaseBitmaps(IconInfo icon)
+        {
+            if (icon.Mask != IntPtr.Zero) DeleteObject(icon.Mask);
+            if (icon.Color != IntPtr.Zero) DeleteObject(icon.Color);
+        }
+
+        internal static IntPtr CreateHandCursor(Bitmap image)
+        {
+            var handle = image.GetHicon();
+            try
+            {
+                if (!GetIconInfo(handle, out var icon)) return IntPtr.Zero;
+                try
+                {
+                    icon.Icon = 0;
+                    icon.X = image.Width / 2;
+                    icon.Y = image.Height / 2;
+                    return CreateIconIndirect(ref icon);
+                }
+                finally { ReleaseBitmaps(icon); }
+            }
+            finally { DestroyIcon(handle); }
+        }
+
+        public static void DrawCursor(IntPtr dc, Rectangle area)
+        {
+            var info = new CursorInfo { Size = Marshal.SizeOf<CursorInfo>() };
+            if (!GetCursorInfo(ref info) || info.Flags != 1 || !area.Contains(info.Position) ||
+                !GetIconInfo(info.Cursor, out var icon)) return;
+            try
+            {
+                // Keep the padding on odd-sized frames clear when the pointer leaves the edge.
+                IntersectClipRect(dc, 0, 0, area.Width, area.Height);
+                DrawIconEx(dc, info.Position.X - area.X - icon.X, info.Position.Y - area.Y - icon.Y,
+                    info.Cursor, 0, 0, 0, IntPtr.Zero, 3);
+            }
+            finally { ReleaseBitmaps(icon); }
+        }
         [DllImport("user32")] public static extern void mouse_event(uint f, int x, int y, int d, IntPtr e);
         [DllImport("user32")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int cy, uint f);
         [DllImport("user32")] public static extern bool EnumWindows(EnumProc p, IntPtr l);
@@ -110,22 +159,29 @@ namespace Glint
 
         public struct WinInfo { public IntPtr H; public Rectangle R; public bool Desktop; }
 
+        internal static bool IsShown(IntPtr h) =>
+            h != IntPtr.Zero && IsWindowVisible(h) && !IsIconic(h) &&
+            (DwmGetWindowAttribute(h, 14, out int cloaked, 4) != 0 || cloaked == 0);
+
+        internal static bool IsDesktop(IntPtr h)
+        {
+            var cls = new StringBuilder(64);
+            GetClassName(h, cls, 64);
+            string name = cls.ToString();
+            return name == "Progman" || name == "WorkerW";
+        }
+
         // Top-level windows, topmost first.
         public static List<WinInfo> VisibleWindows()
         {
             var list = new List<WinInfo>();
             EnumWindows(delegate(IntPtr h, IntPtr l)
             {
-                int cloaked;
-                if (!IsWindowVisible(h) || IsIconic(h)) return true;
-                if (DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0) return true;
+                if (!IsShown(h)) return true;
                 if ((GetWindowLong(h, -20) & 0x20) != 0) return true; // WS_EX_TRANSPARENT, overlays from other tools
                 var b = WindowBounds(h);
                 if (b.Width <= 20 || b.Height <= 20) return true;
-                var cls = new StringBuilder(64);
-                GetClassName(h, cls, 64);
-                string c = cls.ToString();
-                list.Add(new WinInfo { H = h, R = b, Desktop = c == "Progman" || c == "WorkerW" });
+                list.Add(new WinInfo { H = h, R = b, Desktop = IsDesktop(h) });
                 return true;
             }, IntPtr.Zero);
             return list;
