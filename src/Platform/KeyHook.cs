@@ -11,8 +11,8 @@ namespace Glint
         public static readonly Dictionary<Keys, Action> Bindings = new Dictionary<Keys, Action>();
         public static Action<Keys> Recorder;
         static IntPtr hook;
-        static Native.HookProc proc;
-        static Control invoker;
+        static readonly Native.HookProc proc = Callback;
+        static Action<Action> dispatch;
         static bool swallowing;
         static int swallowedKey;
         public static Func<Keys, Action> Intercept;
@@ -47,16 +47,14 @@ namespace Glint
             var run = hook2(combo);
             if (run == null) return IntPtr.Zero;
             swallowedKey = vk;
-            invoker.BeginInvoke(run);
+            dispatch(run);
             return new IntPtr(1);
         }
 
-        public static void Install()
+        public static void Install(Action<Action> post)
         {
             if (hook != IntPtr.Zero) return;
-            invoker = new Control();
-            var force = invoker.Handle;
-            proc = Callback;
+            dispatch = post;
             hook = Native.SetWindowsHookEx(13, proc, Native.GetModuleHandle(null), 0);
         }
 
@@ -64,6 +62,12 @@ namespace Glint
         {
             if (hook != IntPtr.Zero) Native.UnhookWindowsHookEx(hook);
             hook = IntPtr.Zero;
+            dispatch = null;
+            Intercept = null;
+            Recorder = null;
+            Bindings.Clear();
+            swallowedKey = 0;
+            swallowing = false;
         }
 
         static bool Down(int vk) { return (Native.GetAsyncKeyState(vk) & 0x8000) != 0; }
@@ -96,7 +100,7 @@ namespace Glint
                     if (action != null)
                     {
                         swallowing = true;
-                        invoker.BeginInvoke(action);
+                        dispatch(action);
                         return new IntPtr(1);
                     }
                 }

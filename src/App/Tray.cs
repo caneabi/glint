@@ -9,10 +9,11 @@ namespace Glint
 {
     class Tray : ApplicationContext
     {
-        readonly NotifyIcon icon = new NotifyIcon();
-        readonly HotkeySink sink = new HotkeySink();
-        readonly List<string> actions = new List<string>();
-        public readonly HashSet<string> Failed = new HashSet<string>(); // actions whose hotkey Windows refused
+        readonly Control sink = new Control();
+        readonly HotkeySink hotkeys = new HotkeySink();
+        readonly Shortcuts keys;
+        ContextMenuStrip menu;
+        public HashSet<string> Failed => keys.Failed;
 
         public bool IsTaken(string combo)
         {
@@ -20,8 +21,8 @@ namespace Glint
             uint mod, vk;
             if (!Settings.ParseKeys(combo, out k) || (k & Keys.KeyCode) == Keys.PrintScreen) return false; // the hook gets it first
             if (!Settings.ParseHotkey(combo, out mod, out vk)) return false;
-            if (!Native.RegisterHotKey(sink.Handle, 0xBFFF, mod | 0x4000, vk)) return true;
-            Native.UnregisterHotKey(sink.Handle, 0xBFFF);
+            if (!Native.RegisterHotKey(hotkeys.Handle, 0xBFFF, mod | 0x4000, vk)) return true;
+            Native.UnregisterHotKey(hotkeys.Handle, 0xBFFF);
             return false;
         }
         Rectangle lastArea = Rectangle.Empty;
@@ -29,7 +30,9 @@ namespace Glint
         public static Tray Instance;
         public static bool RelaunchRequested;
         public const string ShowEventName = "Local\\Glint.ShowSettings.v1", QuitEventName = "Local\\Glint.Quit.v1";
-        readonly System.Threading.EventWaitHandle showSignal, quitSignal;
+        readonly Timer idle = new Timer { Interval = 250 };
+        int handled, idleTicks;
+        bool retiring;
         bool settingsOpen;
 
         public void OpenSettings()
@@ -40,13 +43,23 @@ namespace Glint
             finally { settingsOpen = false; RegisterAll(); }
         }
 
-        public void ApplyTrayVisibility() { icon.Visible = Settings.Current.ShowTray; }
+        public void ApplyTrayVisibility() => Console.WriteLine(Settings.Current.ShowTray ? "visible" : "hidden");
 
         public void RefreshMenu()
         {
-            var old = icon.ContextMenuStrip;
-            icon.ContextMenuStrip = BuildMenu();
-            if (old != null) old.Dispose();
+            menu?.Dispose();
+            menu = null;
+        }
+
+        void ShowMenu()
+        {
+            if (menu == null)
+            {
+                menu = new ContextMenuStrip();
+                BuildMenu(menu);
+            }
+            Native.ForceForeground(hotkeys.Handle);
+            menu.Show(Cursor.Position);
         }
 
         bool quitting;
@@ -54,48 +67,82 @@ namespace Glint
         {
             if (quitting) return;
             quitting = true;
-            icon.Visible = false;
+            idle.Stop();
             SuspendHotkeys();
             await ImageOutput.WhenIdle;
+            if (Updater.Pending == null && !RelaunchRequested) Console.WriteLine("quit");
             ExitThread();
         }
 
-        public Tray(string[] files, bool openSettings = false)
+        public Tray(string previousArea)
         {
             Instance = this;
-            icon.Icon = Brand.TrayIcon();
-            Microsoft.Win32.SystemEvents.UserPreferenceChanged += ThemeChanged;
-            icon.Text = "Glint";
-            icon.Visible = Settings.Current.ShowTray;
-            icon.ContextMenuStrip = BuildMenu();
-            icon.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenSettings(); };
-            KeyHook.Install();
-            KeyHook.Intercept = key => scrolling == null ? FloatingPreview.GlobalKey(key)
-                : key == Keys.Escape ? (Action)scrolling.Stop : null;
-            sink.Pressed = i => { if (i >= 0 && i < actions.Count) Run(actions[i]); };
+            var parts = previousArea.Split(',');
+            if (parts.Length == 4 && int.TryParse(parts[0], out int x) && int.TryParse(parts[1], out int y) &&
+                int.TryParse(parts[2], out int width) && int.TryParse(parts[3], out int height))
+                lastArea = new Rectangle(x, y, width, height);
+            sink.CreateControl();
+            keys = new Shortcuts(hotkeys.Handle, Run);
+            hotkeys.Pressed = keys.Press;
+            KeyHook.Install(action => sink.BeginInvoke(action));
+            KeyHook.Intercept = key =>
+            {
+                if (scrolling != null) return key == Keys.Escape ? (Action)scrolling.Stop : null;
+                return FloatingPreview.GlobalKey(key);
+            };
             RegisterAll();
-            foreach (var f in files) Editor.OpenPath(f);
-            showSignal = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, ShowEventName);
-            quitSignal = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, QuitEventName);
-            signalTimer.Tick += delegate { if (quitSignal.WaitOne(0)) Quit(); else if (showSignal.WaitOne(0)) OpenSettings(); };
-            signalTimer.Start();
-            if (openSettings || !Settings.Current.StartInTray) Later(100, OpenSettings);
-            Later(15000, () => { if (Settings.Current.AutoUpdate) Updater.Check(false); });
-            daily.Tick += delegate { if (Settings.Current.AutoUpdate) Updater.Check(false); };
-            daily.Start();
+            idle.Tick += delegate
+            {
+                if (Busy) { idleTicks = 0; return; }
+                if (++idleTicks == 8) Console.WriteLine("idle " + handled);
+            };
+            idle.Start();
+            Task.Run(ReadCommands);
         }
 
-        readonly System.Windows.Forms.Timer signalTimer = new System.Windows.Forms.Timer { Interval = 300 };
-        readonly System.Windows.Forms.Timer daily = new System.Windows.Forms.Timer { Interval = 24 * 60 * 60 * 1000 };
+        bool Busy => Application.OpenForms.Count != 0 || menu?.Visible == true ||
+            scrolling != null || !ImageOutput.WhenIdle.IsCompleted || Updater.Busy || BackgroundWork.Busy || pending != 0;
 
-        void ThemeChanged(object s, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+        void ReadCommands()
         {
-            if (e.Category == Microsoft.Win32.UserPreferenceCategory.General) icon.Icon = Brand.TrayIcon();
+            try
+            {
+                while (true)
+                {
+                    string command = Console.ReadLine();
+                    if (command == null) break;
+                    sink.BeginInvoke((Action)(() => Command(command)));
+                }
+            }
+            catch (System.IO.IOException) { }
+            catch (InvalidOperationException) { return; }
+            try { sink.BeginInvoke((Action)Quit); }
+            catch (InvalidOperationException) { }
         }
 
-        public ContextMenuStrip BuildMenu()
+        void Command(string command)
         {
-            var menu = new ContextMenuStrip();
+            if (quitting || retiring) return;
+            idleTicks = 0;
+            if (command == "retire")
+            {
+                if (Busy) { Console.WriteLine("busy"); return; }
+                retiring = true;
+                Console.WriteLine($"area {lastArea.X},{lastArea.Y},{lastArea.Width},{lastArea.Height}");
+                ExitThread();
+                return;
+            }
+            handled++;
+            if (command == "open") OpenSettings();
+            else if (command == "menu") ShowMenu();
+            else if (command == "quit") Quit();
+            else if (command == "check" && Settings.Current.AutoUpdate) Updater.Check(false);
+            else if (command.StartsWith("file ")) Editor.OpenPath(System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(command.Substring(5))));
+            else if (command.StartsWith("key ")) Run(command.Substring(4));
+        }
+
+        void BuildMenu(ContextMenuStrip menu)
+        {
             MenuKit.Style(menu, true);
             var keyed = new List<KeyValuePair<ToolStripMenuItem, string>>();
             Func<string, string, ToolStripMenuItem> capture = (k, iconName) =>
@@ -147,7 +194,6 @@ namespace Glint
                     kv.Key.ShortcutKeyDisplayString = s.Hotkeys.TryGetValue(kv.Value, out hk) && !string.IsNullOrEmpty(hk) ? Settings.Pretty(hk) : null;
                 }
             };
-            return menu;
         }
 
         void LoadClipboard()
@@ -173,44 +219,12 @@ namespace Glint
             if (!RelaunchRequested) OpenSettings();
         }
 
-        public void SuspendHotkeys()
-        {
-            for (int i = 0; i < actions.Count; i++) Native.UnregisterHotKey(sink.Handle, i);
-            actions.Clear();
-            KeyHook.Bindings.Clear();
-        }
+        public void SuspendHotkeys() => keys.Suspend();
 
         public void RegisterAll()
         {
-            SuspendHotkeys();
-            Failed.Clear();
-            var failed = new List<string>();
-            foreach (var p in Settings.Current.Hotkeys)
-            {
-                Keys combo;
-                if (Settings.ParseKeys(p.Value, out combo) && (combo & Keys.KeyCode) == Keys.PrintScreen)
-                {
-                    var name = p.Key;
-                    KeyHook.Bindings[combo] = () => Run(name);
-                    continue;
-                }
-                uint mod, vk;
-                if (!Settings.ParseHotkey(p.Value, out mod, out vk)) continue;
-                if (Native.RegisterHotKey(sink.Handle, actions.Count, mod | 0x4000, vk)) actions.Add(p.Key);
-                else { actions.Add(p.Key); failed.Add(L.T(Settings.Labels[p.Key])); Failed.Add(p.Key); }
-            }
-            foreach (var d in Settings.Current.Destinations)
-            {
-                Keys combo;
-                if (!Settings.ParseKeys(d.Hotkey, out combo)) continue;
-                string action = "upload:" + d.Id;
-                if ((combo & Keys.KeyCode) == Keys.PrintScreen) { KeyHook.Bindings[combo] = () => Run(action); continue; }
-                uint mod, vk;
-                if (!Settings.ParseHotkey(d.Hotkey, out mod, out vk)) continue;
-                if (!Native.RegisterHotKey(sink.Handle, actions.Count, mod | 0x4000, vk)) { failed.Add(L.T("Upload") + " " + d.Name); Failed.Add(action); }
-                actions.Add(action);
-            }
-            if (failed.Count > 0) Toast.Error(L.T("Hotkey already in use"), "Hotkeys not registered: " + string.Join(", ", failed), null);
+            keys.Register();
+            if (Failed.Count > 0) Toast.Error(L.T("Hotkey already in use"), "Hotkeys not registered: " + keys.FailureText, null);
         }
 
         async void UploadTo(Destination d)
@@ -285,10 +299,12 @@ namespace Glint
             o.Show();
         }
 
+        static int pending;
         static void Later(int ms, Action a)
         {
+            pending++;
             var t = new System.Windows.Forms.Timer { Interval = ms };
-            t.Tick += delegate { t.Stop(); t.Dispose(); a(); };
+            t.Tick += delegate { t.Stop(); t.Dispose(); pending--; a(); };
             t.Start();
         }
 
@@ -332,16 +348,12 @@ namespace Glint
             if (disposing && Instance == this)
             {
                 Instance = null;
-                Microsoft.Win32.SystemEvents.UserPreferenceChanged -= ThemeChanged;
-                signalTimer.Dispose();
-                daily.Dispose();
-                showSignal.Dispose();
-                quitSignal.Dispose();
+                idle.Dispose();
                 SuspendHotkeys();
                 KeyHook.Uninstall();
-                sink.DestroyHandle();
-                icon.ContextMenuStrip?.Dispose();
-                icon.Dispose();
+                hotkeys.DestroyHandle();
+                sink.Dispose();
+                menu?.Dispose();
             }
             base.Dispose(disposing);
         }

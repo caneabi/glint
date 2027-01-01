@@ -71,6 +71,7 @@ namespace Glint
         protected async void RunTest()
         {
             if (Testing) return;
+            using var work = new BackgroundWork();
             var probe = target.Clone();
             Testing = true;
             try

@@ -31,6 +31,7 @@ namespace Glint
         // Uploads a copy and puts the link on the clipboard. False: uploaded, but the clipboard was locked.
         public static async Task<bool> Upload(Bitmap b, Destination d, System.Threading.CancellationToken cancel = default(System.Threading.CancellationToken))
         {
+            using var work = new BackgroundWork();
             var copy = Imaging.Crop(b, new Rectangle(0, 0, b.Width, b.Height));
             try
             {

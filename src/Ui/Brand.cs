@@ -2,7 +2,6 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
-using Microsoft.Win32;
 #if SELFTEST
 using System.Collections.Generic;
 using System.IO;
@@ -113,37 +112,12 @@ namespace Glint
             return bmp;
         }
 
-        public static bool TaskbarIsLight
-        {
-            get
-            {
-                var v = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", 0);
-                return v is int && (int)v == 1;
-            }
-        }
-
-        public static Bitmap TrayBitmap(int size, bool light)
-        {
-            var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
-            using (var g = Graphics.FromImage(bmp))
-            {
-                int inset = size >= 24 ? 2 : 1;
-                DrawMark(g, new Rectangle(inset, inset, size - inset * 2, size - inset * 2), light ? Dark : Light, Pixel);
-            }
-            return bmp;
-        }
-
         static Icon ToIcon(Bitmap b)
         {
             IntPtr h = b.GetHicon();
             var ic = (Icon)Icon.FromHandle(h).Clone();
             Native.DestroyIcon(h);
             return ic;
-        }
-
-        public static Icon TrayIcon()
-        {
-            using (var b = TrayBitmap(System.Windows.Forms.SystemInformation.SmallIconSize.Width, TaskbarIsLight)) return ToIcon(b);
         }
 
         static Icon appIcon;

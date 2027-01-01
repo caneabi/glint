@@ -125,6 +125,7 @@ namespace Glint
             if (pending) return;
             if (L.NeedsDownload(code))
             {
+                using var work = new BackgroundWork();
                 pending = true;
                 try
                 {

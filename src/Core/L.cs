@@ -24,6 +24,8 @@ namespace Glint
         static Dictionary<string, string> active;
         static string Folder { get { return Path.Combine(Settings.Dir, "Languages"); } }
 
+        static L() => Init(Settings.Current.Language);
+
         public static void Init(string setting)
         {
             Load(setting, CultureInfo.CurrentUICulture, Folder);

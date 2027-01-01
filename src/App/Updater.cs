@@ -11,6 +11,7 @@ namespace Glint
     static class Updater
     {
         static bool busy;
+        internal static bool Busy => busy;
         public static UpdateFile Pending { get; private set; }
 
         static Version Current { get { return Assembly.GetEntryAssembly().GetName().Version; } }

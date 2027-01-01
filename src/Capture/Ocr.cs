@@ -26,6 +26,7 @@ namespace Glint
         // The editor and the preview each dispose their own bitmap.
         public static async Task<string> Copy(Bitmap b)
         {
+            using var work = new BackgroundWork();
             string text = await Recognize(b);
             if (string.IsNullOrWhiteSpace(text)) return "";
             Clipboard.SetText(text);
