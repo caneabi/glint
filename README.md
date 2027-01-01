@@ -83,7 +83,8 @@ Glint uses Windows Media Foundation for H.264 video and optional AAC audio. Sele
 1. Download `Glint.exe` from the [latest stable release](https://github.com/caneabi/glint/releases/latest).
 2. Run it from any folder or choose to install it on first launch. Windows may show a SmartScreen warning. See the release notes for signing details and verify the download using the supplied SHA-256 checksum.
 3. Open **Settings → General** to choose your language and update channel.
-4. Optionally, assign **Area → Clipboard** and **Area → Editor** in **Settings → Shortcuts** to bypass your usual capture setting for a single screenshot.
+4. In **Settings → Capture**, choose whether to show a preview or open the editor. Turn on automatic saving, copying or both to keep the original screenshot before editing. Choose **No window** to skip the preview and editor.
+5. The **Area → Clipboard** and **Area → Editor** shortcuts in **Settings → Shortcuts** always do just that one action. They skip automatic saving and copying for that screenshot.
 
 Automatic checks only notify you. Click the notice to download an update, then choose **Restart now** or **Later**. Glint checks the SHA-256 digest and version before asking. Stable updates must also match Glint’s signing certificate. The [nightly build](https://github.com/caneabi/glint/releases/tag/nightly) is experimental and may be unsigned.
 

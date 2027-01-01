@@ -28,14 +28,16 @@ namespace Glint
             {"Window","Ctrl+Shift+D3"},{"ActiveWindow","Ctrl+Shift+D4"},
             {"Ocr","Ctrl+Shift+D5"},{"Scrolling","Ctrl+Shift+D6"},{"Repeat","Ctrl+Shift+D7"},{"Delayed","Ctrl+Shift+D8"},{"Upload",""},{"Color","Ctrl+Shift+D9"},{"Measure","Ctrl+Shift+D0"}};
         public string SaveDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Glint");
-        public string AfterCapture(string action)
+        public (string View, bool Save, bool Copy) AfterCapture(string action)
         {
-            if (action == "AreaCopy") return "copy";
-            if (action == "AreaEditor") return "editor";
-            return After;
+            if (action == "AreaCopy") return ("none", false, true);
+            if (action == "AreaEditor") return ("editor", false, false);
+            var view = After == "none" && !AutoSave && !AutoCopy ? "thumbnail" : After;
+            return (view, AutoSave, AutoCopy);
         }
 
-        public string After = "thumbnail"; // editor | copy | thumbnail
+        public string After = "thumbnail";
+        public bool AutoSave, AutoCopy;
         public bool Snap = true, Freeze = true, Crosshair = false;
         public int JpegQuality = 92, OutputScale = 100;
         public List<Destination> Destinations = new List<Destination>();
@@ -130,6 +132,8 @@ namespace Glint
                     else if (k == "outputScale") int.TryParse(v, out Current.OutputScale);
                     else if (k == "saveDir") Current.SaveDir = v;
                     else if (k == "after") Current.After = v;
+                    else if (k == "autoSave") Current.AutoSave = v == "1";
+                    else if (k == "autoCopy") Current.AutoCopy = v == "1";
                     else if (k == "format") Current.Format = v;
                     else if (k == "colorFormat") Current.ColorFormat = v;
                     else if (k == "glassBlur") Current.GlassBlur = v == "1";
@@ -153,6 +157,13 @@ namespace Glint
                     else if (k == "microphoneLevel") Current.MicrophoneLevel = RecordingLevel(v);
                     else if (k == "colorHistory") Current.ColorHistory = v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).ToList();
                 }
+                if (Current.After == "copy")
+                {
+                    Current.After = "none";
+                    Current.AutoCopy = true;
+                }
+                if (Current.After != "editor" && Current.After != "none") Current.After = "thumbnail";
+                Current.After = Current.AfterCapture(null).View;
                 if (!v2 && Current.Hotkeys["Area"] == "Ctrl+Shift+D2") Current.Hotkeys["Area"] = "PrintScreen";
                 if (!v3)
                     foreach (var old in new[] { "pin|P", "save|S", "upload|U", "ocr|T" })
@@ -221,6 +232,8 @@ namespace Glint
             Flag("crosshair", Crosshair);
             Write("saveDir", SaveDir);
             Write("after", After);
+            Flag("autoSave", AutoSave);
+            Flag("autoCopy", AutoCopy);
             Write("format", Format);
             Write("colorFormat", ColorFormat);
             Write("colorAfter", ColorAfter);

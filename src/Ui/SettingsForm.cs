@@ -112,10 +112,39 @@ namespace Glint
             channel.Changed = () => { s.UpdateChannel = channel.Value; s.Save(); Invalidate(); };
             p.AddRow(L.T("Update channel"), channel);
 
-            p = NewPage(L.T("Capture"), size, L.T("How captures behave."));
-            var after = new Segmented(new[] { "thumbnail", "editor", "copy" }, new[] { L.T("Window"), L.T("Editor"), L.T("Copy") }, s.After, 230);
-            after.Changed = () => s.After = after.Value;
+            p = NewPage(L.T("Capture"), size, L.T("The direct clipboard and editor shortcuts skip these actions."));
+            var after = new Segmented(new[] { "thumbnail", "editor", "none" },
+                new[] { L.T("Preview"), L.T("Editor"), L.T("No window") }, s.After, 270);
+            var autoSave = new Toggle(s.AutoSave);
+            var autoCopy = new Toggle(s.AutoCopy);
+            after.Changed = () =>
+            {
+                if (after.Value == "none" && !s.AutoSave && !s.AutoCopy)
+                {
+                    after.Index = s.After == "editor" ? 1 : 0;
+                    after.Invalidate();
+                    ShowBanner(L.T("Turn on automatic saving or copying first."), 3000, false, null);
+                    return;
+                }
+                s.After = after.Value;
+                s.Save();
+            };
+            autoSave.Changed = autoCopy.Changed = () =>
+            {
+                s.AutoSave = autoSave.On;
+                s.AutoCopy = autoCopy.On;
+                if (s.After == "none" && !s.AutoSave && !s.AutoCopy)
+                {
+                    s.After = "thumbnail";
+                    after.Index = 0;
+                    after.Invalidate();
+                }
+                s.Save();
+            };
             p.AddRow(L.T("After capture"), after);
+            p.AddRow(L.T("Save automatically"), autoSave);
+            p.AddRow(L.T("Copy to clipboard automatically"), autoCopy);
+            p.BeginGroup();
             var snap = new Toggle(s.Snap); snap.Changed = () => s.Snap = snap.On;
             p.AddRow(L.T("Window snap"), snap);
             var freeze = new Toggle(s.Freeze); freeze.Changed = () => s.Freeze = freeze.On;

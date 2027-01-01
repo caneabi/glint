@@ -46,6 +46,23 @@ namespace Glint
                     PumpUntil(() => copy.IsCompleted);
                     copy.GetAwaiter().GetResult();
                     Check(transferred && ImageOutput.WhenIdle.IsCompleted, "4K copy prepares clipboard formats on the UI thread");
+                    transferred = false;
+                    var both = ImageOutput.AutomaticAsync(source, true, true, data => transferred = data.ContainsImage());
+                    var pending = ImageOutput.WhenIdle;
+                    PumpUntil(() => both.IsCompleted && pending.IsCompleted);
+                    var output = both.GetAwaiter().GetResult();
+                    Check(transferred && output.CopyError == null && output.SaveError == null &&
+                        File.Exists(output.Path), "4K capture saves and copies the original in one operation");
+                    var busy = ImageOutput.AutomaticAsync(source, true, true, _ => throw new IOException("Busy"));
+                    PumpUntil(() => busy.IsCompleted);
+                    Check(busy.Result.CopyError is IOException && File.Exists(busy.Result.Path),
+                        "A busy clipboard does not prevent automatic saving");
+                    s.SaveDir = path;
+                    transferred = false;
+                    var blocked = ImageOutput.AutomaticAsync(source, true, true, data => transferred = data.ContainsImage());
+                    PumpUntil(() => blocked.IsCompleted);
+                    Check(blocked.Result.SaveError is IOException && transferred, "A blocked folder still allows automatic copying");
+                    s.SaveDir = root;
                     var denied = ImageOutput.CopyAsync(source, transfer: _ => throw new IOException("Clipboard busy"));
                     PumpUntil(() => denied.IsCompleted);
                     try { denied.GetAwaiter().GetResult(); throw new Exception("A failed transfer reported success"); }

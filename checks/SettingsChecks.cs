@@ -62,7 +62,21 @@ namespace Glint
                 using (var form = new SettingsForm { StartPosition = FormStartPosition.Manual, Location = new Point(-10000, -10000) })
                 {
                     form.Show();
-                    var mode = OpenPage(form, 1).Controls.OfType<Segmented>().Single(c => c.Value == "auto");
+                    var page = OpenPage(form, 1);
+                    var after = page.Controls.OfType<Segmented>().Single(c => c.Value == "thumbnail");
+                    var automatic = page.Controls.OfType<Toggle>().OrderBy(c => c.Top).Take(2).ToArray();
+                    after.Index = 2;
+                    after.Changed();
+                    Check(after.Value == "thumbnail" && !s.AutoCopy && !s.AutoSave, "Never discard a screenshot without a destination");
+                    automatic[0].On = true;
+                    automatic[0].Changed();
+                    after.Index = 2;
+                    after.Changed();
+                    Check(s.AfterCapture(null) == ("none", true, false), "Save without opening a window");
+                    automatic[0].On = false;
+                    automatic[0].Changed();
+                    Check(after.Value == "thumbnail" && s.After == "thumbnail", "Restore preview when the last output is turned off");
+                    var mode = page.Controls.OfType<Segmented>().Single(c => c.Value == "auto");
                     mode.Index = 1;
                     mode.Changed();
                     Check(s.ManualScroll, "Capture page switches to manual scrolling");

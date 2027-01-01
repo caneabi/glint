@@ -37,6 +37,26 @@ namespace Glint
             }
         }
 
+        internal static async Task<(string Path, Exception SaveError, Exception CopyError)> AutomaticAsync(
+            Bitmap source, bool save, bool copy, Action<DataObject> transfer = null)
+        {
+            // Keep the worker alive between operations. GDI+ cannot encode the same bitmap twice concurrently.
+            using var batch = new ImageOutput(source, false);
+            string path = null;
+            Exception saveError = null, copyError = null;
+            if (copy)
+            {
+                try { await CopyAsync(source, transfer: transfer); }
+                catch (Exception ex) { copyError = ex; }
+            }
+            if (save)
+            {
+                try { path = await SaveAsync(source); }
+                catch (Exception ex) { saveError = ex; }
+            }
+            return (path, saveError, copyError);
+        }
+
         public static async Task CopyAsync(Bitmap source, bool shared = false, Action<DataObject> transfer = null)
         {
             using (var output = new ImageOutput(source, shared))

@@ -379,23 +379,39 @@ namespace Glint
 
         async void Deliver(Bitmap b, string action = null)
         {
-            string after = Settings.Current.AfterCapture(action);
-            if (after != "copy") Sounds.Play(Sounds.Kind.Screenshot);
-            if (after == "copy")
+            var plan = Settings.Current.AfterCapture(action);
+            if (!plan.Copy) Sounds.Play(Sounds.Kind.Screenshot);
+            if (plan.Copy || plan.Save)
             {
-                try { await ImageOutput.CopyAsync(b); }
-                catch (Exception ex)
+                var result = await ImageOutput.AutomaticAsync(b, plan.Save, plan.Copy);
+                if (result.SaveError != null || result.CopyError != null)
                 {
-                    new FloatingPreview(b).Show();
-                    Toast.Error(L.T("Copy failed"), "Copy", ex);
+                    ShowCapture(b, plan.View);
+                    bool both = result.SaveError != null && result.CopyError != null;
+                    string message;
+                    if (both) message = L.T("Save and copy failed");
+                    else if (result.SaveError != null)
+                        message = plan.Copy ? L.T("Copied to clipboard, but saving failed.") : L.T("Save failed");
+                    else message = plan.Save ? L.T("Saved, but copying failed.") : L.T("Copy failed");
+                    if (both) Log.Error("Copy", result.CopyError);
+                    Toast.Error(message, result.SaveError != null ? "Save" : "Copy", result.SaveError ?? result.CopyError);
                     return;
                 }
-                b.Dispose();
-                Toast.Show(L.T("Copied to clipboard"));
-                return;
+                if (plan.View == "none")
+                {
+                    b.Dispose();
+                    Toast.Show(plan.Save && plan.Copy ? L.T("Saved and copied to clipboard") :
+                        plan.Copy ? L.T("Copied to clipboard") : L.T("Saved: ") + System.IO.Path.GetFileName(result.Path));
+                    return;
+                }
             }
-            if (after == "thumbnail") { new FloatingPreview(b).Show(); return; }
-            new Editor(b).Show();
+            ShowCapture(b, plan.View);
+        }
+
+        static void ShowCapture(Bitmap b, string view)
+        {
+            if (view == "editor") new Editor(b).Show();
+            else new FloatingPreview(b).Show();
         }
 
         protected override void Dispose(bool disposing)

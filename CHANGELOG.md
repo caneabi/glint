@@ -2,6 +2,15 @@
 
 ## Nightly
 
+### Save and copy screenshots in one step
+
+Want to paste a screenshot into a chat and keep a file too? In **Settings → Capture**, turn on **Save automatically**, **Copy to clipboard automatically**, or both. Glint saves and copies the original screenshot before you make any edits.
+
+Choose **Preview** or **Editor** to keep working, or **No window** to skip both. If you used **Copy** before, your screenshots still go straight to the clipboard without opening a window.
+
+- **Area → Clipboard** only copies. **Area → Editor** only opens the editor. Both shortcuts skip your automatic actions for that screenshot.
+- If one action fails, Glint still tries the other enabled action and keeps the screenshot open so you can retry.
+
 ### Record your screen
 
 Right-click Glint in the tray and choose **Record screen**, or press **R** while selecting a screenshot. Click a window or drag over the area you want to show. Pause while you get the next step ready, then click **Stop** to save an MP4. Click the notification to find it in File Explorer. Thanks to Wind092 for the suggestion in [#4](https://github.com/caneabi/glint/issues/4).

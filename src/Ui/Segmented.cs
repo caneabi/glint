@@ -18,6 +18,7 @@ namespace Glint
         }
         protected override void OnMouseDown(MouseEventArgs e)
         {
+            if (e.Button != MouseButtons.Left) return;
             int i = Math.Max(0, Math.Min(names.Length - 1, e.X * names.Length / Width));
             if (i != Index) { Index = i; Fire(); }
         }

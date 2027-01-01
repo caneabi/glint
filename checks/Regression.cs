@@ -239,13 +239,27 @@ namespace Glint
                 s = Settings.Current;
                 Check(s.Hotkeys["Area"] == "Ctrl+Shift+A" && s.Hotkeys["AreaCopy"] == "PrintScreen" &&
                     s.Hotkeys["AreaEditor"] == "Shift+PrintScreen", "Save three independent area shortcuts");
-                foreach (string mode in new[] { "copy", "editor", "thumbnail" })
+                File.WriteAllText(file, "after=copy");
+                Settings.Current = s = new Settings();
+                Settings.Load();
+                Check(s.AfterCapture(null) == ("none", false, true), "Keep clipboard-only capture on upgrade");
+                foreach (string mode in new[] { "none", "editor", "thumbnail" })
+                foreach (bool save in new[] { false, true })
+                foreach (bool copy in new[] { false, true })
                 {
                     s.After = mode;
-                    Check(s.AfterCapture("AreaCopy") == "copy" && s.AfterCapture("AreaEditor") == "editor" &&
-                        s.AfterCapture("Area") == mode && s.AfterCapture(null) == mode && s.After == mode,
-                        "Direct area actions preserve " + mode);
+                    s.AutoSave = save;
+                    s.AutoCopy = copy;
+                    var view = mode == "none" && !save && !copy ? "thumbnail" : mode;
+                    Check(s.AfterCapture("AreaCopy") == ("none", false, true) &&
+                        s.AfterCapture("AreaEditor") == ("editor", false, false) &&
+                        s.AfterCapture("Area") == (view, save, copy) && s.AfterCapture(null) == (view, save, copy) &&
+                        s.After == mode, $"Direct shortcuts override {mode}, save={save}, copy={copy}");
                 }
+                s.Save();
+                Settings.Current = new Settings();
+                Settings.Load();
+                Check(Settings.Current.AfterCapture(null) == ("thumbnail", true, true), "Remember both automatic actions");
             }
             finally
             {
