@@ -79,7 +79,8 @@ namespace Glint
         async Task Choose(ContextMenuStrip menu, LanguageRow row, string code)
         {
             if (pending) return;
-            if (L.NeedsDownload(code))
+            bool download = L.NeedsDownload(code);
+            if (download)
             {
                 using var work = new BackgroundWork();
                 pending = true;
@@ -110,7 +111,7 @@ namespace Glint
             }
             if (IsDisposed) return;
             if (!menu.IsDisposed && menu.Visible) menu.Close(ToolStripDropDownCloseReason.CloseCalled);
-            if (code != selected) Pick?.Invoke(code);
+            if (download || code != selected) Pick?.Invoke(code);
         }
 
         void Open()

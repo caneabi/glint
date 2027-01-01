@@ -2,6 +2,10 @@
 
 ## Nightly
 
+### Update missing translations
+
+Seeing English labels after an update? Open **Settings → General → Language** and click the download icon next to your language. Glint fills in missing translations right away and keeps your existing wording.
+
 ### Save and copy screenshots in one step
 
 Want to paste a screenshot into a chat and keep a file too? In **Settings → Capture**, turn on **Save automatically**, **Copy to clipboard automatically**, or both. Glint saves and copies the original screenshot before you make any edits.

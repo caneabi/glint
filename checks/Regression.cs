@@ -547,6 +547,24 @@ namespace Glint
                 Check(L.T("Images") == "Bilder" && string.Format(L.T("OCR error: {0}"), 17) == "OCR-Fehler: 17",
                     "Localized image dialog and OCR error");
                 Check(L.T("Language") == "Sprache" && Settings.Pretty("Ctrl+Shift+D2") == "Strg+Umschalt+2", "Downloaded German");
+                var oldPack = Local("de");
+                oldPack.Remove("Save automatically");
+                oldPack["Preview"] = "Eigene Vorschau";
+                LanguagePacks.Install("de", dir, _ => oldPack);
+                L.Load("de", fr, dir);
+                Check(L.NeedsDownload("de") && L.T("Preview") == "Eigene Vorschau", "Offer refresh for incomplete active pack");
+                using (var picker = new LanguagePicker("de"))
+                using (var popup = picker.CreatePopup())
+                {
+                    bool refreshed = false;
+                    picker.Download = code => Task.Run(() => LanguagePacks.Install(code, dir, Local, oldPack));
+                    picker.Pick = code => { L.Load(code, fr, dir); refreshed = true; };
+                    popup.Items["de"].PerformClick();
+                    PumpUntil(() => refreshed);
+                    Check(!L.NeedsDownload("de") && L.T("Save automatically") == "Automatisch speichern" &&
+                        L.T("Preview") == "Eigene Vorschau", "Refresh selected language without losing custom translations");
+                }
+                LanguagePacks.Install("de", dir, Local);
                 File.WriteAllText(file, "{\"Language\":\"Langue\",\"Removed from “{0}”\":\"{999}\"}");
                 L.Load("auto", fr, dir);
                 Check(L.T("Language") == "Langue" && L.T("General") == "General", "Parent language and missing keys");
