@@ -92,6 +92,7 @@ namespace Glint
                     using (var video = new Mp4Writer(temp, 162, 94, 15))
                     {
                         CheckFrameBuffer(video.Frame);
+                        CheckNv12Pitch();
                         const long step = TimeSpan.TicksPerSecond / 15;
                         for (int i = 0; i < 15; i++)
                         {
@@ -156,6 +157,26 @@ namespace Glint
                 RecordingRecoveryChecks(folder);
             }
             finally { Directory.Delete(folder, true); }
+        }
+
+        static void CheckNv12Pitch()
+        {
+            using var frame = new Mp4Writer.VideoFrame(6, 4, true);
+            Check(frame.Stride == 6 && frame.Bytes == 36, "NV12 stores four Y rows and two interleaved UV rows");
+            var source = Marshal.AllocHGlobal(8 * 6);
+            try
+            {
+                for (int i = 0; i < 48; i++) Marshal.WriteByte(source, i, (byte)i);
+                frame.Copy(source, 8);
+                frame.Buffer.Lock(out var pixels, IntPtr.Zero, IntPtr.Zero);
+                try
+                {
+                    Check(Enumerable.Range(0, 36).All(i => Marshal.ReadByte(pixels, i) == i / 6 * 8 + i % 6),
+                        "NV12 readback strips driver padding from luma and chroma without dropping the final UV pair");
+                }
+                finally { frame.Buffer.Unlock(); }
+            }
+            finally { Marshal.FreeHGlobal(source); }
         }
 
         static void CheckFrameBuffer(Mp4Writer.VideoFrame frame)

@@ -107,9 +107,9 @@ namespace Glint
             {
                 using (target)
                 using (audio)
-                using (var writer = new Mp4Writer(temp, size.Width, size.Height, fps, audio.Tracks))
                 {
-                    target.Start(cursor);
+                    target.Start(cursor, fps);
+                    using var writer = new Mp4Writer(temp, size.Width, size.Height, fps, audio.Tracks, target.Nv12);
                     audio.Open(writer);
                     if (!Capture(writer)) return null;
                     writer.Finish(Elapsed.Ticks);

@@ -31,11 +31,14 @@ namespace Glint
             : this(path, width, height, fps, audio ? new[] { "Mix" } : null) { }
 
         internal Mp4Writer(string path, int width, int height, int fps, string[] audioTracks)
+            : this(path, width, height, fps, audioTracks, false) { }
+
+        internal Mp4Writer(string path, int width, int height, int fps, string[] audioTracks, bool nv12)
         {
             if (width <= 0 || height <= 0 || ((width | height) & 1) != 0 || fps <= 0)
                 throw new ArgumentException("H.264 requires even frame dimensions and a positive frame rate.");
 
-            Frame = new VideoFrame(width, height);
+            Frame = new VideoFrame(width, height, nv12);
             file = path;
             trackNames = audioTracks;
             audioStreams = new int[trackNames?.Length ?? 0];
@@ -56,7 +59,7 @@ namespace Glint
                 ConfigureVideo(output, H264, fps);
                 int rate = (int)Math.Min(32000000, Math.Max(500000, (long)Frame.Width * Frame.Height * fps / 8));
                 output.SetUINT32(Bitrate, rate);
-                ConfigureVideo(input, Rgb32, fps);
+                ConfigureVideo(input, Frame.Nv12 ? Nv12 : Rgb32, fps);
                 input.SetUINT32(DefaultStride, Frame.Stride);
             }, video: true);
             // Media Foundation enumerates the last audio stream first on playback.
@@ -127,6 +130,11 @@ namespace Glint
 
         void ConfigureVideo(IMFMediaType type, Guid format, int fps)
         {
+            if (Frame.Nv12)
+            {
+                type.SetUINT32(new Guid("3e23d450-2c75-4d25-a00e-b91670d12327"), 1); // BT.709
+                type.SetUINT32(new Guid("c21b8ee5-b956-4071-8daf-325edf5cab11"), 2); // 16–235
+            }
             type.SetGUID(MajorType, Video);
             type.SetGUID(Subtype, format);
             type.SetUINT32(Interlace, 2); // Progressive
@@ -137,7 +145,7 @@ namespace Glint
 
         void SubmitVideo(IMFSample sample)
         {
-            // A second of queued RGB frames can cost almost a GiB at 4K.
+            // A second of queued video frames can cost almost a GiB at 4K.
             // Let the encoder catch up, but keep servicing audio if it stalls.
             var stats = new SinkStatistics { Size = 112 };
             int since = Environment.TickCount;
@@ -207,19 +215,27 @@ namespace Glint
             internal readonly int Width, Height, Stride, Bytes;
             internal IMFMediaBuffer Buffer { get; private set; }
 
-            internal VideoFrame(int width, int height)
+            internal readonly bool Nv12;
+
+            internal VideoFrame(int width, int height, bool nv12 = false)
             {
                 Width = width;
                 Height = height;
-                Stride = checked(width * 4);
-                Bytes = checked(Stride * height);
+                Nv12 = nv12;
+                Stride = nv12 ? width : checked(width * 4);
+                Bytes = checked(Stride * (nv12 ? height + height / 2 : height));
             }
 
-            internal void Copy(IntPtr pixels, int pitch) =>
-                Replace(dest => Native.MFCopyImage(dest, Stride, pixels, pitch, Stride, Height));
+            internal void Copy(IntPtr pixels, int pitch)
+            {
+                if (pitch < Stride) throw new ArgumentOutOfRangeException(nameof(pitch));
+                // Both NV12 planes have the same row pitch. UV follows the last Y row.
+                Replace(dest => Native.MFCopyImage(dest, Stride, pixels, pitch, Stride, Bytes / Stride));
+            }
 
             internal void Draw(Action<Graphics> draw)
             {
+                if (Nv12) throw new InvalidOperationException("GDI requires an RGB frame.");
                 Replace(dest =>
                 {
                     using (var bitmap = new Bitmap(Width, Height, Stride, PixelFormat.Format32bppRgb, dest))
@@ -313,6 +329,7 @@ namespace Glint
         static readonly Guid Video = new Guid("73646976-0000-0010-8000-00aa00389b71");
         static readonly Guid Subtype = new Guid("f7e34c9a-42e8-4714-b74b-cb29d72c35e5");
         static readonly Guid H264 = new Guid("34363248-0000-0010-8000-00aa00389b71");
+        static readonly Guid Nv12 = new Guid("3231564e-0000-0010-8000-00aa00389b71");
         static readonly Guid Rgb32 = new Guid("00000016-0000-0010-8000-00aa00389b71");
         static readonly Guid Audio = new Guid("73647561-0000-0010-8000-00aa00389b71");
         static readonly Guid Pcm = new Guid("00000001-0000-0010-8000-00aa00389b71");

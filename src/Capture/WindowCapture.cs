@@ -23,24 +23,51 @@ namespace Glint
         GraphicsCaptureSession session;
         IDirect3DDevice device;
         IntPtr window;
+        Rectangle display, region;
         Size canvas;
         SizeInt32 size;
         bool pending, first = true, reset, hideCursor;
         volatile bool closed;
         internal bool Closed => closed;
 
-        internal void Start(IntPtr handle, Size output, bool cursor)
+        internal void Start(IntPtr handle, Size output, bool cursor, int fps = 30)
         {
             if (!GraphicsCaptureSession.IsSupported()) throw new NotSupportedException();
             window = handle;
             canvas = output;
+            frameRate = fps;
+            Nv12 = output.Height >= 720 && ((output.Width | output.Height) & 1) == 0;
             var factory = (ICaptureItemInterop)WindowsRuntimeMarshal.GetActivationFactory(typeof(GraphicsCaptureItem));
             var id = new Guid("79c3f95b-31f7-4ec2-a464-632ef5d30760");
             factory.CreateForWindow(handle, ref id, out var raw);
+            StartItem(raw, cursor);
+        }
+
+        internal bool StartDisplay(Rectangle area, bool cursor, int fps)
+        {
+            display = System.Windows.Forms.Screen.FromRectangle(area).Bounds;
+            if (!display.Contains(area) || !GraphicsCaptureSession.IsSupported()) return false;
+            var monitor = Native.MonitorFromPoint(display.Location, 0);
+            if (monitor == IntPtr.Zero) return false;
+            region = new Rectangle(area.X - display.X, area.Y - display.Y, area.Width, area.Height);
+            canvas = ScreenRecording.FrameSize(area);
+            frameRate = fps;
+            Nv12 = true;
+            var factory = (ICaptureItemInterop)WindowsRuntimeMarshal.GetActivationFactory(typeof(GraphicsCaptureItem));
+            var id = new Guid("79c3f95b-31f7-4ec2-a464-632ef5d30760");
+            factory.CreateForMonitor(monitor, ref id, out var raw);
+            StartItem(raw, cursor);
+            return Nv12;
+        }
+
+        void StartItem(IntPtr raw, bool cursor)
+        {
             item = Wrap<GraphicsCaptureItem>(raw);
             item.Closed += OnClosed;
             device = CreateDevice();
             hideCursor = !cursor && ApiInformation.IsPropertyPresent("Windows.Graphics.Capture.GraphicsCaptureSession", "IsCursorCaptureEnabled");
+            if (!display.IsEmpty && (!Nv12 || (!cursor && !hideCursor)))
+                throw new NotSupportedException("Display capture settings unavailable");
             StartSession(item.Size);
 
             // Wait for the first frame before starting the recording clock.
@@ -67,6 +94,8 @@ namespace Glint
 
         void StartSession(SizeInt32 next)
         {
+            if (!display.IsEmpty && (next.Width != display.Width || next.Height != display.Height))
+                throw new InvalidOperationException("Display dimensions changed");
             // Recreate alone can leave a static window without a frame until it repaints.
             EndSession();
             pending = reset = false;
@@ -108,7 +137,7 @@ namespace Glint
             if (closed) return false;
             try
             {
-                if (!first && Native.IsIconic(window)) { reset = true; return true; }
+                if (!first && window != IntPtr.Zero && Native.IsIconic(window)) { reset = true; return true; }
                 if (reset)
                 {
                     // Discard everything queued during a pause or while minimized.
@@ -126,18 +155,14 @@ namespace Glint
                 }
                 return !first;
             }
-            catch (Exception ex) when (ex is ExternalException || ex is InvalidOperationException ||
-                ex is ArgumentException || ex is UnauthorizedAccessException)
-            {
-                if (!closed) Log.Error("Window capture", ex);
-                return false;
-            }
+            catch (Exception ex) when (closed && (ex is ExternalException || ex is InvalidOperationException ||
+                ex is ArgumentException || ex is UnauthorizedAccessException)) { return false; }
         }
 
         void Draw(Mp4Writer.VideoFrame frame, Mapped data)
         {
             // Odd window dimensions leave a padded edge in the H.264 frame.
-            if (size.Width == canvas.Width && size.Height == canvas.Height &&
+            if (Nv12 || size.Width == canvas.Width && size.Height == canvas.Height &&
                 canvas.Width == frame.Width && canvas.Height == frame.Height)
             {
                 frame.Copy(data.Pixels, data.Pitch);
