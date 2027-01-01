@@ -12,7 +12,7 @@ namespace Glint
         public static bool NoSave;
 #endif
         const int SideW = 200, TopH = 36;
-        static readonly string[] PageIcons = { "sun", "crop", "keyboard", "image", "volume-2", "download", "cloud-upload", "droplet", "info" };
+        static readonly string[] PageIcons = { "sun", "crop", "video", "keyboard", "image", "volume-2", "download", "cloud-upload", "droplet", "info" };
         string[] PageNames;
         readonly List<SettingsPage> pages = new List<SettingsPage>();
         readonly Dictionary<string, KeyRecorder> boxes = new Dictionary<string, KeyRecorder>(), previewBoxes = new Dictionary<string, KeyRecorder>(), panelBoxes = new Dictionary<string, KeyRecorder>();
@@ -72,7 +72,7 @@ namespace Glint
         void BuildPages(int initialPage = 0)
         {
             Text = L.T("Glint settings");
-            PageNames = new[] { L.T("General"), L.T("Capture"), L.T("Shortcuts"), L.T("Floating window"), L.T("Sounds"), L.T("Output"), L.T("Upload"), L.T("Appearance"), L.T("Info") };
+            PageNames = new[] { L.T("General"), L.T("Capture"), L.T("Screen recording"), L.T("Shortcuts"), L.T("Floating window"), L.T("Sounds"), L.T("Output"), L.T("Upload"), L.T("Appearance"), L.T("Info") };
             var s = Settings.Current;
             var size = new Size(ClientSize.Width - Ui.S(SideW), ClientSize.Height - Ui.S(TopH));
 
@@ -108,7 +108,7 @@ namespace Glint
             var updates = new Toggle(s.AutoUpdate);
             updates.Changed = () => { s.AutoUpdate = updates.On; s.Save(); };
             p.AddRow(L.T("Check for updates automatically"), updates);
-            var channel = new Segmented(new[] { "stable", "nightly" }, new[] { "Stable", "Nightly" }, s.UpdateChannel, 150);
+            var channel = new Segmented(new[] { "stable", "nightly" }, new[] { "Stable", "Nightly" }, s.UpdateChannel, PickerMenu.ControlWidth);
             channel.Changed = () => { s.UpdateChannel = channel.Value; s.Save(); Invalidate(); };
             p.AddRow(L.T("Update channel"), channel);
 
@@ -139,8 +139,24 @@ namespace Glint
             p.AddRow(L.T("Max. scroll height"), scroll);
             p.AddBlock(L.T("Window capture background"), new WindowBgPicker(), 134);
 
+            p = NewPage(L.T("Screen recording"), size, L.T("Right-click the speaker or microphone on the recording bar to switch devices."));
+            var fps = new Segmented(new[] { "15", "30" }, new[] { "15 fps", "30 fps" }, s.RecordingFps.ToString(), PickerMenu.ControlWidth);
+            fps.Changed = () => s.RecordingFps = int.Parse(fps.Value);
+            p.AddRow(L.T("Frame rate"), fps);
+            var cursor = new Toggle(s.RecordCursor);
+            cursor.Changed = () => s.RecordCursor = cursor.On;
+            p.AddRow(L.T("Show cursor in recordings"), cursor);
+            p.BeginGroup();
+            AddAudioSource(p, true);
+            p.BeginGroup();
+            AddAudioSource(p, false);
+
             p = NewPage(L.T("Shortcuts"), size, L.T("Click and press a key. Works everywhere in Windows."));
-            foreach (var kv in Settings.Labels) AddRecorder(p, boxes, kv.Key, L.T(kv.Value), s.Hotkeys.ContainsKey(kv.Key) ? s.Hotkeys[kv.Key] : "", true);
+            foreach (var kv in Settings.Labels)
+            {
+                if (kv.Key == "RecordFullscreen" || kv.Key == "Window") p.BeginGroup();
+                AddRecorder(p, boxes, kv.Key, L.T(kv.Value), s.Hotkeys.ContainsKey(kv.Key) ? s.Hotkeys[kv.Key] : "", true);
+            }
             p.BeginGroup();
             foreach (var kv in Settings.PanelLabels) AddRecorder(p, panelBoxes, kv.Key, L.T(kv.Value), s.PanelKeys.ContainsKey(kv.Key) ? s.PanelKeys[kv.Key] : "");
 
@@ -158,6 +174,11 @@ namespace Glint
             AddSound(p, L.T("Screenshot"), Sounds.Kind.Screenshot, s.SoundScreenshot, v => s.SoundScreenshot = v);
             AddSound(p, L.T("Upload finished"), Sounds.Kind.Upload, s.SoundUpload, v => s.SoundUpload = v);
             AddSound(p, L.T("Copied"), Sounds.Kind.Copy, s.SoundCopy, v => s.SoundCopy = v);
+            p.BeginGroup();
+            AddSound(p, L.T("Recording started or resumed"), Sounds.Kind.RecordStart, s.SoundRecordStart, v => s.SoundRecordStart = v);
+            AddSound(p, L.T("Recording paused"), Sounds.Kind.RecordPause, s.SoundRecordPause, v => s.SoundRecordPause = v);
+            AddSound(p, L.T("Recording stopped"), Sounds.Kind.RecordStop, s.SoundRecordStop, v => s.SoundRecordStop = v);
+            p.AddRow(L.T("Recording sound output"), new AudioDevicePicker(AudioDevicePicker.Purpose.RecordingSounds));
 
             p = NewPage(L.T("Output"), size, L.T("How images are saved and copied."));
             var folder = new PillButton(s.SaveDir, 280);
@@ -210,6 +231,30 @@ namespace Glint
         }
 
         SettingsPage uploadPage;
+
+        static void AddAudioSource(SettingsPage page, bool system)
+        {
+            var s = Settings.Current;
+            var toggle = new Toggle(system ? s.RecordSystemAudio : s.RecordMicrophone);
+            var volume = new Slider(5, 100, 5, system ? s.SystemAudioLevel : s.MicrophoneLevel, PickerMenu.ControlWidth - 44) { Enabled = toggle.On };
+            var picker = new AudioDevicePicker(system);
+            volume.Changed = () =>
+            {
+                if (system) s.SystemAudioLevel = volume.Value;
+                else s.MicrophoneLevel = volume.Value;
+            };
+            toggle.Changed = () =>
+            {
+                volume.Enabled = toggle.On;
+                if (system) s.RecordSystemAudio = toggle.On;
+                else s.RecordMicrophone = toggle.On;
+            };
+            MouseEventHandler choose = (sender, e) => { if (e.Button == MouseButtons.Right) picker.Open(); };
+            toggle.MouseUp += choose;
+            volume.MouseUp += choose;
+            page.AddRow(system ? L.T("System audio") : L.T("Microphone"), volume, toggle);
+            page.AddRow(system ? L.T("Output devices") : L.T("Input device"), picker);
+        }
 
         void AddSound(SettingsPage page, string label, Sounds.Kind kind, bool on, Action<bool> set)
         {

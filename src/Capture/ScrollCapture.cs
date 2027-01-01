@@ -14,7 +14,7 @@ namespace Glint
         {
             var home = Cursor.Position;
             Native.GetAsyncKeyState(0x1B); // forget older presses
-            using (ScrollFrame.ShowAround(r))
+            using (CaptureFrame.ShowAround(r))
             using (Toast.CaptureHint(r, manual ? L.T("Scroll down at your own pace. Press Esc to finish.") : L.T("Scrolling starts, Esc stops")))
             using (var st = new Stitcher())
             {

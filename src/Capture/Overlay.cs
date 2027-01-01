@@ -12,7 +12,10 @@ namespace Glint
     class Overlay : Form
     {
         public Action<Tuple<Rectangle, Bitmap>> Done;
-        public Action<Rectangle> AreaSelected;
+        public Action<Rectangle, IntPtr> AreaSelected;
+        public Action<Rectangle, IntPtr> RecordSelected;
+        public bool Recording;
+        bool Video => (record || Recording) && !picker && !measure;
         static readonly Color Accent = Color.FromArgb(255, 94, 91);
         readonly bool frozen;
         readonly bool pickOnly; // opened as color picker, not from snipping
@@ -22,6 +25,8 @@ namespace Glint
         readonly Rectangle virt;
         readonly List<Native.WinInfo> windows;
         bool snap, dragging, moving;
+        bool record, recordKeyDown, recordPressed;
+        RectangleF recordHint;
         Point start, cur, moveFrom;
         // What the last frame drew, so the next one only repaints what moved.
         bool redrawAll = true;
@@ -148,7 +153,10 @@ namespace Glint
 
         static readonly Font HintFont = new Font("Segoe UI", 8.5f), KeyFont = new Font("Segoe UI Semibold", 8f);
         static readonly Bitmap Measure = new Bitmap(1, 1);
-        const int HintH = 34, HintPad = 10, CapH = 20, CapGap = 6, ItemGap = 14;
+        const int HintH = 34, HintPad = 12, CapH = 20, CapGap = 8, ItemGap = 14;
+
+        static int CapWidth(Graphics g, string key) => (int)Math.Ceiling(g.MeasureString(key, KeyFont).Width) + 12;
+        static int LabelWidth(Graphics g, string label) => (int)Math.Ceiling(g.MeasureString(label, HintFont).Width);
 
         List<Tuple<string, string, bool>> HintItems()
         {
@@ -168,6 +176,8 @@ namespace Glint
                 Tuple.Create("C", L.T("Crosshair"), Settings.Current.Crosshair),
                 Tuple.Create("Tab", L.T("Color picker"), false),
                 Tuple.Create("M", L.T("Ruler"), false) };
+            if (RecordSelected != null) items.Add(Tuple.Create("R", L.T("Record"), record));
+            if (Recording) items.Add(Tuple.Create(L.T("Drag"), L.T("Record"), true));
             if (dragging) items.Insert(1, Tuple.Create(L.T("Space"), L.T("Move"), moving));
             return items;
         }
@@ -182,9 +192,9 @@ namespace Glint
             hintKey = key;
             using (var g = Graphics.FromImage(Measure))
             {
-                float w = HintPad * 2 - ItemGap;
-                foreach (var i in items) w += g.MeasureString(i.Item1, KeyFont).Width + 10 + CapGap + g.MeasureString(i.Item2, HintFont).Width + ItemGap;
-                return hintWidth = (int)Math.Ceiling(w);
+                int w = HintPad * 2 - ItemGap;
+                foreach (var i in items) w += CapWidth(g, i.Item1) + CapGap + LabelWidth(g, i.Item2) + ItemGap;
+                return hintWidth = w;
             }
         }
 
@@ -295,8 +305,13 @@ namespace Glint
         {
             var r = Highlight();
             g.CompositingMode = CompositingMode.SourceCopy;
-            if (frozen) g.DrawImage(picker || measure ? shot : dim, clip, clip, GraphicsUnit.Pixel);
-            else using (var b = new SolidBrush(Color.FromArgb(picker || measure ? 1 : 120, 0, 0, 0))) g.FillRectangle(b, clip);
+            if (frozen) g.DrawImage(picker || measure || Video ? shot : dim, clip, clip, GraphicsUnit.Pixel);
+            if (Video && frozen) g.CompositingMode = CompositingMode.SourceOver;
+            if (!frozen || Video)
+            {
+                int shade = Video ? CaptureFrame.Shade : picker || measure ? 1 : 120;
+                using (var b = new SolidBrush(Color.FromArgb(shade, 0, 0, 0))) g.FillRectangle(b, clip);
+            }
             bool any = r.Width > 0 && r.Height > 0;
             if (any)
             {
@@ -319,18 +334,23 @@ namespace Glint
 
         void DrawSelection(Graphics g, Rectangle r)
         {
-            // Two tones so it shows on light and dark content.
             g.SmoothingMode = SmoothingMode.None;
-            using (var p = new Pen(Color.White)) g.DrawRectangle(p, r);
-            using (var p = new Pen(Color.Black) { DashStyle = DashStyle.Custom, DashPattern = new[] { 4f, 4f } }) g.DrawRectangle(p, r);
+            if (Video) CaptureFrame.DrawBorder(g, r, dragging || HoverInfo()?.Desktop == true);
+            else
+            {
+                using (var p = new Pen(Color.White)) g.DrawRectangle(p, r);
+                using (var p = new Pen(Color.Black) { DashPattern = new[] { 4f, 4f } }) g.DrawRectangle(p, r);
+            }
             string s = r.Width + " × " + r.Height;
             using (var f = new Font("Segoe UI", 8.5f))
             {
                 var size = g.MeasureString(s, f);
                 float ty = r.Y > 28 ? r.Y - 25 : r.Y + 5, tx = r.X;
+                bool video = Video;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var path = Renderer.Round(new RectangleF(tx, ty, size.Width + 8, 20), 20))
+                using (var path = Renderer.Round(new RectangleF(tx, ty, size.Width + (video ? 26 : 8), 20), 20))
                 using (var b = new SolidBrush(Color.FromArgb(225, 28, 28, 28))) g.FillPath(b, path);
+                if (video) { Icons.DrawLucide(g, "video", tx + 13, ty + 10, 14, 1.4f, Accent); tx += 18; }
                 g.SmoothingMode = SmoothingMode.None;
                 g.DrawString(s, f, Brushes.White, tx + 4, ty + 3);
             }
@@ -498,15 +518,28 @@ namespace Glint
             using (var left = new StringFormat { LineAlignment = StringAlignment.Center })
                 foreach (var i in HintItems())
                 {
-                    float cw = g.MeasureString(i.Item1, KeyFont).Width + 10;
-                    var cap = new RectangleF(x, capY, cw, CapH);
-                    using (var path = Renderer.Round(cap, Ui.SmallRadius)) using (var b = new SolidBrush(i.Item3 ? Accent : Color.FromArgb(68, 68, 74))) g.FillPath(b, path);
+                    var cap = new RectangleF(x, capY, CapWidth(g, i.Item1), CapH);
+                    x = cap.Right + CapGap;
+                    int lw = LabelWidth(g, i.Item2);
+                    bool action = i.Item1 == "R" && RecordSelected != null;
+                    if (action) recordHint = RectangleF.FromLTRB(cap.Left - 4, r.Top, x + lw + 4, r.Bottom);
+                    bool hot = action && !dragging && recordHint.Contains(cur);
+                    var color = i.Item3 ? Accent : Color.FromArgb(68, 68, 74);
+                    if (hot) color = recordPressed ? ControlPaint.Dark(color, .12f) : ControlPaint.Light(color, .2f);
+                    using (var path = Renderer.Round(cap, Ui.SmallRadius)) using (var b = new SolidBrush(color)) g.FillPath(b, path);
                     g.DrawString(i.Item1, KeyFont, i.Item3 ? Brushes.Black : Brushes.White, cap, sf);
-                    x += cw + CapGap;
-                    float lw = g.MeasureString(i.Item2, HintFont).Width;
-                    using (var b = new SolidBrush(Color.FromArgb(200, 200, 205))) g.DrawString(i.Item2, HintFont, b, new RectangleF(x, r.Y, lw + 2, HintH), left);
+                    using (var b = new SolidBrush(hot ? Ui.Text : Color.FromArgb(200, 200, 205))) g.DrawString(i.Item2, HintFont, b, new RectangleF(x, r.Y, lw + 2, HintH), left);
                     x += lw + ItemGap;
                 }
+        }
+
+        bool OverRecord(Point p) => !picker && !measure && recordHint.Contains(p);
+
+        void ToggleRecord()
+        {
+            record = !record;
+            redrawAll = true;
+            Update2();
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -522,17 +555,31 @@ namespace Glint
                 if (dragging) { dragging = false; Update2(); } else Close();
                 return;
             }
-            start = cur = e.Location; dragging = true; Update2();
+            start = cur = e.Location;
+            recordPressed = e.Button == MouseButtons.Left && OverRecord(start);
+            if (recordPressed) { Render(HintRect()); return; }
+            dragging = true; Update2();
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
+            // A drag starting on the Record hint still selects the underlying pixels.
+            if (recordPressed && (Math.Abs(e.X - start.X) >= 4 || Math.Abs(e.Y - start.Y) >= 4))
+            {
+                recordPressed = false;
+                dragging = true;
+            }
             if (moving && dragging)
             {
                 start.X += e.X - moveFrom.X; start.Y += e.Y - moveFrom.Y;
                 moveFrom = e.Location;
             }
             cur = e.Location; Update2();
+            if (RecordSelected != null)
+            {
+                var pointer = !dragging && OverRecord(cur) ? Cursors.Hand : Cursors.Cross;
+                if (Cursor != pointer) { Cursor = pointer; Render(HintRect()); }
+            }
         }
 
         // Hard stops for the ruler: the window under the cursor, or the desktop without the taskbar, never past the monitor.
@@ -617,6 +664,12 @@ namespace Glint
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
+            if (recordPressed && e.Button == MouseButtons.Left)
+            {
+                recordPressed = false;
+                if (OverRecord(e.Location)) ToggleRecord();
+                return;
+            }
             if (!dragging || e.Button != MouseButtons.Left) return;
             if (picker)
             {
@@ -637,18 +690,28 @@ namespace Glint
                 return;
             }
             cur = e.Location; dragging = false;
+            var selected = record ? RecordSelected : AreaSelected;
             var r = Selection();
             if (r.Width < 4 || r.Height < 4)
             {
                 if (!snap) { Update2(); return; }
                 var info = HoverInfo();
                 if (!info.HasValue) return;
-                if (!info.Value.Desktop && AreaSelected == null) { FinishWindow(info.Value); return; }
+                if (!info.Value.Desktop)
+                {
+                    if (selected == null) { FinishWindow(info.Value); return; }
+                    if (record || Recording)
+                    {
+                        Close();
+                        selected(info.Value.R, info.Value.H);
+                        return;
+                    }
+                }
                 r = HoverWindow();
                 r.Intersect(new Rectangle(0, 0, Width, Height));
                 if (r.Width < 4) return;
             }
-            Finish(r);
+            Finish(r, selected);
         }
 
         void FinishWindow(Native.WinInfo info)
@@ -661,13 +724,13 @@ namespace Glint
             if (Done != null) Done(Tuple.Create(info.R, img));
         }
 
-        void Finish(Rectangle r)
+        void Finish(Rectangle r, Action<Rectangle, IntPtr> selected)
         {
             var screenR = new Rectangle(r.X + virt.X, r.Y + virt.Y, r.Width, r.Height);
-            if (AreaSelected != null)
+            if (selected != null)
             {
                 Close();
-                AreaSelected(screenR);
+                selected(screenR, IntPtr.Zero);
                 return;
             }
             Bitmap img;
@@ -682,7 +745,12 @@ namespace Glint
             if (e.KeyCode == Keys.Escape) { Close(); return; }
             if (e.KeyCode == Keys.M && !pickOnly && !measureOnly && !picker && !dragging) { if (measure) LeaveMeasure(); else EnterMeasure(); return; }
             if (picker || measure) return; // only the keys the bar shows
-            if (e.KeyCode == Keys.W) { snap = !snap; Update2(); }
+            if (e.KeyData == Keys.R && RecordSelected != null && !recordKeyDown)
+            {
+                recordKeyDown = true;
+                ToggleRecord();
+            }
+            else if (e.KeyCode == Keys.W) { snap = !snap; Update2(); }
             else if (e.KeyCode == Keys.C)
             {
                 Settings.Current.Crosshair = !Settings.Current.Crosshair;
@@ -693,7 +761,11 @@ namespace Glint
             else if (e.KeyCode == Keys.Space && dragging && !moving) { moving = true; moveFrom = cur; Update2(); }
         }
 
-        protected override void OnKeyUp(KeyEventArgs e) { if (e.KeyCode == Keys.Space) { moving = false; Update2(); } }
+        protected override void OnKeyUp(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.R) recordKeyDown = false;
+            if (e.KeyCode == Keys.Space) { moving = false; Update2(); }
+        }
 
         protected override bool ProcessCmdKey(ref Message m, Keys k)
         {

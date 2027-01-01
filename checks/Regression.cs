@@ -399,6 +399,7 @@ namespace Glint
             AreaShortcuts();
             TemporaryFileChecks();
             CaptureChecks();
+            RecordingChecks();
             Updates();
             UploadChecks();
             OutputChecks();
@@ -571,7 +572,7 @@ namespace Glint
                     {
                         if (!previous.Visible && !form.Controls[0].Visible) gap = true;
                     };
-                    foreach (int index in new[] { 1, 7, 2, 0, 8, 3 })
+                    foreach (int index in new[] { 1, 8, 2, 0, 9, 3, 7, 4, 5, 6 })
                     {
                         form.SelectPage(index);
                         form.Update();

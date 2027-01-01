@@ -27,6 +27,7 @@ namespace Glint
         }
         Rectangle lastArea = Rectangle.Empty;
         ScrollCapture scrolling;
+        RecordingBar recording;
         public static Tray Instance;
         public static bool RelaunchRequested;
         public const string ShowEventName = "Local\\Glint.ShowSettings.v1", QuitEventName = "Local\\Glint.Quit.v1";
@@ -69,6 +70,7 @@ namespace Glint
             quitting = true;
             idle.Stop();
             SuspendHotkeys();
+            if (recording != null) await recording.StopAsync();
             await ImageOutput.WhenIdle;
             if (Updater.Pending == null && !RelaunchRequested) Console.WriteLine("quit");
             ExitThread();
@@ -82,12 +84,13 @@ namespace Glint
                 int.TryParse(parts[2], out int width) && int.TryParse(parts[3], out int height))
                 lastArea = new Rectangle(x, y, width, height);
             sink.CreateControl();
-            keys = new Shortcuts(hotkeys.Handle, Run);
+            keys = new Shortcuts(hotkeys.Handle, RunShortcut);
             hotkeys.Pressed = keys.Press;
             KeyHook.Install(action => sink.BeginInvoke(action));
             KeyHook.Intercept = key =>
             {
                 if (scrolling != null) return key == Keys.Escape ? (Action)scrolling.Stop : null;
+                if (recording != null) return key == Keys.Escape && recording.Ready ? (Action)recording.Close : null;
                 return FloatingPreview.GlobalKey(key);
             };
             RegisterAll();
@@ -100,7 +103,7 @@ namespace Glint
             Task.Run(ReadCommands);
         }
 
-        bool Busy => Application.OpenForms.Count != 0 || menu?.Visible == true ||
+        bool Busy => Application.OpenForms.Count != 0 || menu?.Visible == true || recording != null ||
             scrolling != null || !ImageOutput.WhenIdle.IsCompleted || Updater.Busy || BackgroundWork.Busy || pending != 0;
 
         void ReadCommands()
@@ -138,7 +141,7 @@ namespace Glint
             else if (command == "quit") Quit();
             else if (command == "check" && Settings.Current.AutoUpdate) Updater.Check(false);
             else if (command.StartsWith("file ")) Editor.OpenPath(System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(command.Substring(5))));
-            else if (command.StartsWith("key ")) Run(command.Substring(4));
+            else if (command.StartsWith("key ")) RunShortcut(command.Substring(4));
         }
 
         void BuildMenu(ContextMenuStrip menu)
@@ -158,6 +161,8 @@ namespace Glint
             menu.Items.Add(capture("Fullscreen", "monitor"));
             menu.Items.Add(capture("Area", "square-dashed"));
             menu.Items.Add(capture("Scrolling", "chevrons-down"));
+            var video = capture("Record", "video");
+            menu.Items.Add(video);
             menu.Items.Add(capture("Ocr", "scan-text"));
             menu.Items.Add(capture("Color", "droplet"));
             menu.Items.Add(capture("Measure", "ruler"));
@@ -188,6 +193,7 @@ namespace Glint
             {
                 var s = Settings.Current;
                 startup.Checked = Installer.Autostart;
+                video.Text = recording?.Command ?? L.T("Record screen");
                 foreach (var kv in keyed)
                 {
                     string hk;
@@ -241,9 +247,21 @@ namespace Glint
             Select(false, async capture => { using (capture.Item2) await Uploader.Run(capture.Item2, d); });
         }
 
+        void RunShortcut(string action)
+        {
+            if (action == "Record" && recording == null && scrolling == null && !quitting)
+                Select(false, areaSelected: (area, window) => PrepareRecording(area, window, true), video: true);
+            else Run(action);
+        }
+
         public void Run(string a)
         {
             if (scrolling != null || quitting) return;
+            if (recording != null)
+            {
+                if (a == "Record" || a == "RecordWindow" || a == "RecordFullscreen") recording.Toggle();
+                return;
+            }
             if (a.StartsWith("upload:"))
             {
                 UploadTo(Settings.Current.Destinations.FirstOrDefault(x => "upload:" + x.Id == a));
@@ -271,9 +289,9 @@ namespace Glint
                     {
                         lastArea = capture.Item1;
                         Deliver(capture.Item2, a);
-                    });
+                    }, recordSelected: PrepareRecording);
                     break;
-                case "Window": Select(true, r2 => Deliver(r2.Item2)); break;
+                case "Window": Select(true, r2 => Deliver(r2.Item2), recordSelected: PrepareRecording); break;
                 case "Ocr": Select(false, r2 => Ocr.CopyAndNotify(r2.Item2)); break;
                 case "Measure":
                     if (Overlay.Active) break;
@@ -287,14 +305,51 @@ namespace Glint
                     Overlay.Active = true;
                     picker.Show();
                     break;
-                case "Scrolling": Select(false, areaSelected: StartScrolling); break;
+                case "Scrolling": Select(false, areaSelected: (area, _) => StartScrolling(area)); break;
+                case "Record": Select(false, areaSelected: PrepareRecording, video: true); break;
+                case "RecordFullscreen":
+                    if (!Overlay.Active) PrepareRecording(Screen.FromPoint(Cursor.Position).Bounds, IntPtr.Zero, true);
+                    break;
+                case "RecordWindow":
+                    if (!Overlay.Active) PrepareRecording(Rectangle.Empty, Native.GetForegroundWindow(), true);
+                    break;
             }
         }
 
-        static void Select(bool windowMode, Action<Tuple<Rectangle, Bitmap>> done = null, Action<Rectangle> areaSelected = null)
+        void PrepareRecording(Rectangle area, IntPtr window) => PrepareRecording(area, window, false);
+
+        void PrepareRecording(Rectangle area, IntPtr window, bool start)
+        {
+            if (quitting || recording != null) return;
+            // A snapped window may have moved or closed since the selection overlay opened.
+            if ((window != IntPtr.Zero || area.IsEmpty) && !RecordingTarget.TryArea(window, out area))
+            {
+                Toast.Show(L.T("Select a visible window to record."), 4000);
+                return;
+            }
+            var size = ScreenRecording.FrameSize(area);
+            if (area.Width < 64 || area.Height < 64)
+            {
+                Toast.Show(L.T("Select an area at least 64 × 64 pixels."), 4000);
+                return;
+            }
+            if (size.Width > 4096 || size.Height > 4096 || size.Width * size.Height > 4096 * 2304)
+            {
+                Toast.Show(L.T("This area is too large to record. Select a smaller area."), 4000);
+                return;
+            }
+            Toast.Dismiss();
+            var bar = new RecordingBar(area) { Window = window, StartOnShow = start };
+            bar.FormClosed += delegate { recording = null; };
+            recording = bar;
+            bar.Show();
+        }
+
+        static void Select(bool windowMode, Action<Tuple<Rectangle, Bitmap>> done = null,
+            Action<Rectangle, IntPtr> areaSelected = null, Action<Rectangle, IntPtr> recordSelected = null, bool video = false)
         {
             if (Overlay.Active) return;
-            var o = new Overlay(windowMode) { Done = done, AreaSelected = areaSelected };
+            var o = new Overlay(windowMode) { Done = done, AreaSelected = areaSelected, RecordSelected = recordSelected, Recording = video };
             Overlay.Active = true;
             o.Show();
         }
@@ -349,6 +404,7 @@ namespace Glint
             {
                 Instance = null;
                 idle.Dispose();
+                recording?.Dispose();
                 SuspendHotkeys();
                 KeyHook.Uninstall();
                 hotkeys.DestroyHandle();
