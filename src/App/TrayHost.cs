@@ -42,6 +42,8 @@ namespace Glint
         public void Run(string[] files, bool open)
         {
             Register();
+            // Check once in the first workspace, including the restart after an update.
+            if (Directory.Exists(Path.Combine(Settings.Dir, "Languages"))) waiting.Enqueue("languages");
             foreach (string file in files)
                 Send("file " + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(file)));
             if (open || !Settings.Current.StartInTray) Send("open");

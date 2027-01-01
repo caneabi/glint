@@ -136,12 +136,23 @@ namespace Glint
                 return;
             }
             handled++;
-            if (command == "open") OpenSettings();
+            if (command == "languages") RefreshLanguages();
+            else if (command == "open") OpenSettings();
             else if (command == "menu") ShowMenu();
             else if (command == "quit") Quit();
             else if (command == "check" && Settings.Current.AutoUpdate) Updater.Check(false);
             else if (command.StartsWith("file ")) Editor.OpenPath(System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(command.Substring(5))));
             else if (command.StartsWith("key ")) RunShortcut(command.Substring(4));
+        }
+
+        async void RefreshLanguages()
+        {
+            using var work = new BackgroundWork();
+            var updated = await Task.Run(L.UpdateInstalled);
+            if (quitting || !updated.Contains(L.Code)) return;
+            L.Init(Settings.Current.Language);
+            RefreshMenu();
+            Application.OpenForms.OfType<SettingsForm>().FirstOrDefault()?.Relocalize();
         }
 
         void BuildMenu(ContextMenuStrip menu)

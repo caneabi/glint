@@ -550,6 +550,7 @@ namespace Glint
                 var oldPack = Local("de");
                 oldPack.Remove("Save automatically");
                 oldPack["Preview"] = "Eigene Vorschau";
+                File.Delete(Path.Combine(dir, "de.json"));
                 LanguagePacks.Install("de", dir, _ => oldPack);
                 L.Load("de", fr, dir);
                 Check(L.NeedsDownload("de") && L.T("Preview") == "Eigene Vorschau", "Offer refresh for incomplete active pack");
@@ -557,7 +558,7 @@ namespace Glint
                 using (var popup = picker.CreatePopup())
                 {
                     bool refreshed = false;
-                    picker.Download = code => Task.Run(() => LanguagePacks.Install(code, dir, Local, oldPack));
+                    picker.Download = code => Task.Run(() => LanguagePacks.Install(code, dir, Local));
                     picker.Pick = code => { L.Load(code, fr, dir); refreshed = true; };
                     popup.Items["de"].PerformClick();
                     PumpUntil(() => refreshed);
@@ -622,13 +623,69 @@ namespace Glint
                 Check(L.T("Language") == "Language", "Malformed pack");
                 L.Load("de", fr, dir);
                 Check(L.T("Language") == "Sprache", "Explicit language");
+                CheckLanguageUpdates(dir, Local);
             }
             finally
             {
                 File.Delete(file);
                 File.Delete(Path.Combine(dir, "de.json"));
                 File.Delete(Path.Combine(dir, "ru.json"));
+                File.Delete(Path.Combine(dir, "de.base"));
+                File.Delete(Path.Combine(dir, "ru.base"));
                 Directory.Delete(dir);
+            }
+        }
+
+        static void CheckLanguageUpdates(string dir, Func<string, Dictionary<string, string>> local)
+        {
+            string first = new string('a', 40), second = new string('b', 40);
+            string german = Path.Combine(dir, "de.json");
+            string russian = Path.Combine(dir, "ru.json");
+            File.Delete(russian);
+            int calls = 0;
+            Dictionary<string, string> Fetch(string tag)
+            {
+                calls++;
+                var pack = local(tag);
+                if (tag == "de") pack["Language"] = "Anzeigesprache";
+                return pack;
+            }
+            LanguagePacks.UpdateInstalled(dir, first, local);
+            LanguagePacks.UpdateInstalled(dir, first, Fetch);
+            Check(calls == 0 && !File.Exists(russian), "Skip absent packs and already synced builds");
+            LanguagePacks.Install("ru", dir, local, first);
+            var before = File.ReadAllText(russian);
+            var folder = Log.Folder;
+            try
+            {
+                Log.Folder = dir;
+                var updated = LanguagePacks.UpdateInstalled(dir, second, tag =>
+                    tag == "ru" ? throw new IOException("Offline") : Fetch(tag));
+                Check(updated.Count == 1 && updated.Contains("de") && File.ReadAllText(russian) == before,
+                    "A failed language update keeps the old file and does not block other packs");
+            }
+            finally { File.Delete(Log.FilePath); Log.Folder = folder; }
+            using (var stream = File.OpenRead(german))
+            {
+                var pack = LanguagePacks.Read(stream);
+                Check(pack["Language"] == "Anzeigesprache" && pack["Preview"] == "Eigene Vorschau",
+                    "Refresh official translations and keep local wording");
+            }
+            var retry = LanguagePacks.UpdateInstalled(dir, second, Fetch);
+            Check(calls == 2 && retry.Count == 1 && retry.Contains("ru"), "Retry only the failed inactive language");
+            if (Environment.GetEnvironmentVariable("GLINT_CHECK_LANGUAGES") == "1")
+            {
+                File.WriteAllText(german, "{\"Preview\":\"Eigene Vorschau\"}");
+                File.WriteAllText(russian, "{\"Language\":\"Язык\"}");
+                var live = LanguagePacks.UpdateInstalled(dir, LanguagePacks.Revision, LanguagePacks.Fetch);
+                Check(live.Contains("de") && live.Contains("ru"), "Download both installed packs for the exact build");
+                foreach (string tag in live)
+                {
+                    using var stream = File.OpenRead(Path.Combine(dir, tag + ".json"));
+                    var pack = LanguagePacks.Read(stream);
+                    Check(System.Linq.Enumerable.All(local("en").Keys, pack.ContainsKey) && (tag != "de" || pack["Preview"] == "Eigene Vorschau"),
+                        "Complete downloaded language update: " + tag);
+                }
             }
         }
     }

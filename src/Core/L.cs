@@ -92,11 +92,11 @@ namespace Glint
             return LanguagePacks.Available.Contains(tag, StringComparer.OrdinalIgnoreCase) && !installed.ContainsKey(tag);
         }
 
-        public static Task Download(string tag)
-        {
-            var existing = tag == Code ? active : null;
-            return Task.Run(() => LanguagePacks.Install(tag, Folder, LanguagePacks.Fetch, existing));
-        }
+        public static Task Download(string tag) => Task.Run(() =>
+            LanguagePacks.Install(tag, Folder, LanguagePacks.Fetch, LanguagePacks.Revision));
+
+        internal static List<string> UpdateInstalled() =>
+            LanguagePacks.UpdateInstalled(Folder, LanguagePacks.Revision, LanguagePacks.Fetch);
 
 #if GLINT_PACKED_ENGLISH
         static readonly string[] englishText = ReadEnglish();
@@ -135,11 +135,13 @@ namespace Glint
             return Regex.IsMatch(tag, @"^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$") && !tag.Equals("en", StringComparison.OrdinalIgnoreCase);
         }
 
+        internal static readonly string Revision = Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion.Split('+').Last() ?? "";
+
         internal static Dictionary<string, string> Fetch(string tag)
         {
             // Published builds use the matching Git revision, even if the branch moves.
-            var info = Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
-            string revision = info == null ? "" : info.InformationalVersion.Split('+').Last();
+            string revision = Revision;
             if (!Regex.IsMatch(revision, "^[0-9a-fA-F]{40}$"))
                 revision = Settings.Current.UpdateChannel == "nightly" ? "refs/heads/nightly" : "refs/heads/main";
             var req = (HttpWebRequest)WebRequest.Create("https://raw.githubusercontent.com/caneabi/glint/" + revision + "/languages/" + tag + ".json");
@@ -170,20 +172,72 @@ namespace Glint
             { throw new InvalidDataException("Invalid language pack", ex); }
         }
 
-        internal static void Install(string tag, string folder, Func<string, Dictionary<string, string>> fetch,
-            Dictionary<string, string> existing = null)
+        internal static List<string> UpdateInstalled(string folder, string revision, Func<string, Dictionary<string, string>> fetch)
+        {
+            var updated = new List<string>();
+            if (!Regex.IsMatch(revision, "^[0-9a-fA-F]{40}$")) return updated;
+            foreach (var tag in Available)
+            {
+                try
+                {
+                    if (Install(tag, folder, fetch, revision, true)) updated.Add(tag);
+                }
+                catch (Exception ex) { Log.Error("Language update " + tag, ex); }
+            }
+            return updated;
+        }
+
+        static readonly object gate = new object();
+
+        internal static bool Install(string tag, string folder, Func<string, Dictionary<string, string>> fetch,
+            string revision = "", bool automatic = false)
         {
             if (!Available.Contains(tag)) throw new ArgumentException("Unknown language");
-            var data = fetch(tag);
-            if (!data.ContainsKey("Language")) throw new InvalidDataException();
-            if (existing != null)
-                foreach (var pair in existing) data[pair.Key] = pair.Value;
-            Directory.CreateDirectory(folder);
             string target = Path.Combine(folder, tag + ".json");
+            string baseline = Path.Combine(folder, tag + ".base");
+            lock (gate)
+            {
+                if (automatic && !File.Exists(target)) return false;
+                var previous = new Dictionary<string, string>();
+                if (File.Exists(baseline))
+                {
+                    try { using (var stream = File.OpenRead(baseline)) previous = Read(stream); }
+                    catch (InvalidDataException) { }
+                }
+                if (automatic && previous.TryGetValue("$revision", out var last) && last == revision) return false;
+                var data = fetch(tag);
+                if (!data.ContainsKey("Language")) throw new InvalidDataException();
+                var merged = new Dictionary<string, string>(data);
+                if (File.Exists(target))
+                {
+                    // Without a baseline, treat all existing wording as local edits.
+                    try
+                    {
+                        using (var stream = File.OpenRead(target))
+                            foreach (var pair in Read(stream))
+                                if (!previous.TryGetValue(pair.Key, out var text) || text != pair.Value)
+                                    merged[pair.Key] = pair.Value;
+                    }
+                    catch (InvalidDataException) when (!automatic) { }
+                }
+                else if (automatic) return false;
+                Directory.CreateDirectory(folder);
+                Save(target, merged);
+                if (revision.Length != 0)
+                    Save(baseline, new Dictionary<string, string>(data) { ["$revision"] = revision });
+                return true;
+            }
+        }
+
+        static void Save(string target, Dictionary<string, string> data)
+        {
+            string folder = Path.GetDirectoryName(target);
             string temp = Path.Combine(folder, Path.GetRandomFileName());
             try
             {
-                File.WriteAllText(temp, new JavaScriptSerializer().Serialize(data), new UTF8Encoding(false));
+                var bytes = Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(data));
+                if (bytes.Length > Limit) throw new InvalidDataException();
+                File.WriteAllBytes(temp, bytes);
                 if (File.Exists(target)) File.Replace(temp, target, null);
                 else File.Move(temp, target);
             }

@@ -96,6 +96,8 @@ If you're using portable v1.3.1, follow the update link and replace your EXE man
 
 Glint ships in **English**. For **Deutsch** or **Русский**, open **Settings → General → Language** and click the download icon next to the language. Glint downloads only that pack from GitHub, switches immediately and keeps it for offline use.
 
+After a Glint update, installed language packs refresh in the background. Glint keeps your custom wording. If you're offline, it keeps the previous pack and tries again next time you start Glint.
+
 **Auto** follows your Windows display language using installed packs only. Missing translations fall back to English. For offline installation, copy a [language file](languages) to `%APPDATA%\Glint\Languages` and restart Glint.
 
 <details>

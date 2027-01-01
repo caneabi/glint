@@ -2,9 +2,11 @@
 
 ## Nightly
 
-### Update missing translations
+### Language packs now update with Glint
 
-Seeing English labels after an update? Open **Settings → General → Language** and click the download icon next to your language. Glint fills in missing translations right away and keeps your existing wording.
+When you update Glint, your installed language packs now refresh in the background. Your custom translations stay in place, and Glint skips languages you haven't installed.
+
+If you're offline, Glint keeps using your current translations and tries again the next time it starts. To fill in missing labels sooner, click the download icon next to your language in **Settings → General → Language**.
 
 ### Save and copy screenshots in one step
 
